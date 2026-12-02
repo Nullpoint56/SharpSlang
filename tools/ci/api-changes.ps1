@@ -93,12 +93,37 @@ else {
     $label = "v$previous"
 }
 
+# The packages each side's signatures name from outside the side (SharpNRI.Descs for the NRI
+# projection), at the version its nuspec names. The build restored only the current pin, so a
+# baseline from before a pin moved names one the global packages folder does not hold: it is
+# fetched from $Feed into a folder laid out like the global packages folder.
+$cache = $env:NUGET_PACKAGES ? $env:NUGET_PACKAGES : (Join-Path ([Environment]::GetFolderPath('UserProfile')) ".nuget" "packages")
+$dependencies = Join-Path $temp "packages"
+foreach ($side in @($Baseline, $New)) {
+    $packed = Get-PackedPackages $side
+    # Only a package with assemblies has signatures to resolve (SharpSlang.Dxc's dxc package is not one)
+    foreach ($p in $packed.Values | ForEach-Object { $_ } | Where-Object { $_.Entries -match '^lib/.*\.dll$' }) {
+        foreach ($d in Get-NuspecDependencies $p.Nuspec) {
+            if ($packed.ContainsKey($d.Id)) { continue }
+            $l = $d.Id.ToLowerInvariant(); $lv = $d.Version.Trim('[', ']', '(', ')').Split(',')[0].Trim().ToLowerInvariant()
+            if ((Test-Path (Join-Path $cache $l $lv "lib")) -or (Test-Path (Join-Path $dependencies $l $lv "lib"))) { continue }
+            $into = Join-Path $dependencies $l $lv
+            New-Item -ItemType Directory -Force $into | Out-Null
+            $file = Join-Path $into "$l.$lv.nupkg"
+            Write-Host "dependency: $($d.Id) $lv from $Feed"
+            Invoke-WebRequest "$Feed/$l/$lv/$l.$lv.nupkg" -OutFile $file
+            Expand-Archive $file -DestinationPath $into -Force
+        }
+    }
+}
+
 # "A=B,C=D" from pwsh -File, or an array
 $Package = @($Package | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $Rename = @($Rename | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $diffArgs = @($Baseline, $New, $Out, $label)
 foreach ($p in $Package) { $diffArgs += "--package", $p }
 foreach ($r in $Rename) { $diffArgs += "--rename", $r }
+if (Test-Path $dependencies) { $diffArgs += "--packages", $dependencies }
 dotnet run --project (Join-Path $root "tools" "apidiff") -c Release -- @diffArgs
 $code = $LASTEXITCODE
 if (Test-Path $temp) { Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue }
