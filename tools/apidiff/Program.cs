@@ -9,10 +9,14 @@
 //       [--rename Old=New ...]    a namespace or type-name prefix renamed: read Old as New on the
 //                                 old side, so a rename is not every member removed and re-added
 //       [--reference <dir> ...]   more assemblies to resolve signatures against
+//       [--packages <dir> ...]    more packages, laid out like the global packages folder
+//                                 (<id>/<version>/lib/<tfm>), for dependencies it does not hold
 //
 // Assemblies a package's signatures name from its dependencies (SharpNRI.Descs for the NRI
-// projection) are resolved from the other packages of the same side, then from the NuGet global
-// packages folder at the version the nuspec names, then from --reference.
+// projection) are resolved from the other packages of the same side, then at the version the
+// nuspec names from the NuGet global packages folder and each --packages folder, then from
+// --reference. Each side resolves its own version: a baseline's dependency is not the one this
+// build restored when the pin moved.
 
 using System.Globalization;
 using System.IO.Compression;
@@ -25,6 +29,7 @@ var positional = new List<string>();
 var packageMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 var renames = new List<(string Old, string New)>();
 var references = new List<string>();
+var packageFolders = new List<string>();
 for (var i = 0; i < args.Length; i++)
 {
     switch (args[i])
@@ -39,6 +44,9 @@ for (var i = 0; i < args.Length; i++)
         case "--reference" when i + 1 < args.Length:
             references.Add(args[++i]);
             break;
+        case "--packages" when i + 1 < args.Length:
+            packageFolders.Add(args[++i]);
+            break;
         default:
             positional.Add(args[i]);
             break;
@@ -46,7 +54,7 @@ for (var i = 0; i < args.Length; i++)
 }
 if (positional.Count != 4)
 {
-    Console.Error.WriteLine("usage: ApiDiff <old nupkg dir> <new nupkg dir> <out.md> <baseline label> [--package Old=New] [--rename Old=New] [--reference <dir>]");
+    Console.Error.WriteLine("usage: ApiDiff <old nupkg dir> <new nupkg dir> <out.md> <baseline label> [--package Old=New] [--rename Old=New] [--reference <dir>] [--packages <dir>]");
     return 2;
 }
 var (oldDir, newDir, outFile, baseline) = (positional[0], positional[1], positional[2], positional[3]);
@@ -71,8 +79,8 @@ try
             continue;
         }
         matched.Add(oldId);
-        var before = Renamed(Surface(oldPackage, oldSide, references), renames);
-        var after = Surface(newPackage, newSide, references);
+        var before = Renamed(Surface(oldPackage, oldSide, references, packageFolders), renames);
+        var after = Surface(newPackage, newSide, references, packageFolders);
         var added = after.Keys.Except(before.Keys).Order(StringComparer.Ordinal).Select(k => $"`{after[k]}`").ToList();
         var removed = before.Keys.Except(after.Keys).Order(StringComparer.Ordinal).Select(k => $"`{before[k]}`").ToList();
         var changed = after.Keys.Intersect(before.Keys).Where(k => after[k] != before[k]).Order(StringComparer.Ordinal)
@@ -169,16 +177,19 @@ static Dictionary<string, Package> Extract(string dir, string into)
     return packages;
 }
 
-// The assemblies a package's dependencies bring, from the NuGet global packages folder
-static IEnumerable<string> DependencyAssemblies(Package package, Dictionary<string, Package> side)
+// The assemblies a package's dependencies bring, at the version its nuspec names: from the NuGet
+// global packages folder, else the first --packages folder that holds it
+static IEnumerable<string> DependencyAssemblies(Package package, Dictionary<string, Package> side, List<string> packageFolders)
 {
     var cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
     foreach (var (id, version) in package.Dependencies)
     {
         if (side.ContainsKey(id)) continue;
-        var lib = Path.Combine(cache, id.ToLowerInvariant(), version.ToLowerInvariant(), "lib");
-        if (!Directory.Exists(lib)) continue;
+        var lib = packageFolders.Prepend(cache)
+            .Select(f => Path.Combine(f, id.ToLowerInvariant(), version.ToLowerInvariant(), "lib"))
+            .FirstOrDefault(Directory.Exists);
+        if (lib is null) continue;
         var tfm = Directory.GetDirectories(lib).OrderByDescending(d => d, StringComparer.Ordinal).FirstOrDefault();
         if (tfm is null) continue;
         foreach (var dll in Directory.EnumerateFiles(tfm, "*.dll")) yield return dll;
@@ -186,11 +197,11 @@ static IEnumerable<string> DependencyAssemblies(Package package, Dictionary<stri
 }
 
 // identity -> display line, for every public or protected type and member of the package's assemblies
-static Dictionary<string, string> Surface(Package package, Dictionary<string, Package> side, List<string> references)
+static Dictionary<string, string> Surface(Package package, Dictionary<string, Package> side, List<string> references, List<string> packageFolders)
 {
     var paths = Directory.GetFiles(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "*.dll")
         .Concat(side.Values.SelectMany(p => p.Assemblies))
-        .Concat(side.Values.SelectMany(p => DependencyAssemblies(p, side)))
+        .Concat(side.Values.SelectMany(p => DependencyAssemblies(p, side, packageFolders)))
         .Concat(references.SelectMany(r => Directory.EnumerateFiles(r, "*.dll")))
         .GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Select(g => g.First());
     using var context = new MetadataLoadContext(new PathAssemblyResolver(paths));
