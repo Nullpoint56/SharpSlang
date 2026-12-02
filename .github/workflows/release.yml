@@ -408,7 +408,7 @@ jobs:
     needs: [version, release]
     if: github.ref == 'refs/heads/master' && vars.NUGET_USER != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 10      # not measured: a login and six pushes
+    timeout-minutes: 60      # a login and six pushes, each allowed --timeout 1800: SharpSlang (65 MB) timed out at the default 300 s (run 46783933980)
     environment: nuget
     permissions:
       id-token: write
@@ -433,11 +433,11 @@ jobs:
         run: |
           $refused = @()
           foreach ($p in Get-ChildItem dist -Filter *.nupkg | Sort-Object Name) {
-            dotnet nuget push $p.FullName --api-key $env:NUGET_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+            dotnet nuget push $p.FullName --api-key $env:NUGET_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate --timeout 1800
             if ($LASTEXITCODE -ne 0) { $refused += $p.Name }
           }
           $global:LASTEXITCODE = 0
-          if ($refused) { throw "nuget.org refused: $($refused -join ', '). A 403 for a new package id: add it to the Trusted Publishing policy, then push again (input nuget_from_release)." }
+          if ($refused) { throw "not pushed: $($refused -join ', '). Each push above says why: a 403 for a new package id means adding it to the Trusted Publishing policy; then, or after a timeout, push again (input nuget_from_release)." }
 
   # Push again (input nuget_from_release, on master): a published release's own .nupkg assets, for a
   # push that failed after the GitHub release. GitHub re-runs only a run's latest attempt, and a full
@@ -447,7 +447,7 @@ jobs:
     name: nuget (from the release)
     if: inputs.nuget_from_release != '' && github.ref == 'refs/heads/master' && vars.NUGET_USER != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 60      # as nuget
     environment: nuget
     permissions:
       id-token: write
@@ -476,8 +476,8 @@ jobs:
         run: |
           $refused = @()
           foreach ($p in Get-ChildItem dist -Filter *.nupkg | Sort-Object Name) {
-            dotnet nuget push $p.FullName --api-key $env:NUGET_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+            dotnet nuget push $p.FullName --api-key $env:NUGET_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate --timeout 1800
             if ($LASTEXITCODE -ne 0) { $refused += $p.Name }
           }
           $global:LASTEXITCODE = 0
-          if ($refused) { throw "nuget.org refused: $($refused -join ', '). A 403 for a new package id: add it to the Trusted Publishing policy, then push again." }
+          if ($refused) { throw "not pushed: $($refused -join ', '). Each push above says why: a 403 for a new package id means adding it to the Trusted Publishing policy; then, or after a timeout, push again." }
