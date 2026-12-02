@@ -81,7 +81,7 @@
       dotnet/buildTransitive/SharpSlang.targets), and global-session creation refuses a loaded
       Descs of another version (AGENTS.md#pin-and-payload).
     -->
-    <SharpSlangVersion>2026210.0.0-beta.2</SharpSlangVersion>
+    <SharpSlangVersion>2026210.0.0-beta.3</SharpSlangVersion>
     <SharpSlangDescsVersion>2026210.0.0-beta.1</SharpSlangDescsVersion>
     <SharpSlangPipelineVersion>2026210.0.0-beta.1</SharpSlangPipelineVersion>
 
@@ -98,7 +98,7 @@
 
       Exact, like the Slang pin, and for a smaller version of the same reason: the descs are a
       transcription of one NRI header revision, so a newer one can move a field. SharpNRI itself
-      depends on exactly one SharpNRI.Descs, [192.0.0-beta.1] for 192.0.0-beta.1. A Descs pin here
+      depends on exactly one SharpNRI.Descs, [192.0.0-beta.2] for 192.0.0-beta.2. A Descs pin here
       that disagrees with it does not fail the restore: measured with 1.0.0-beta.2, the tests'
       restore warns NU1608 and resolves SharpNRI's Descs for the tests while SharpSlang.Pipeline.NRI builds
       against the pin. CI's build runs with -warnaserror, which makes that warning the error. And
@@ -111,8 +111,8 @@
       Bumping it is: change these lines, restore, run the tests, and re-read the rules
       NriProjectionTests names if the NRI major moved.
     -->
-    <SharpNriPackageVersion>192.0.0-beta.1</SharpNriPackageVersion>
-    <SharpNriDescsPackageVersion>192.0.0-beta.1</SharpNriDescsPackageVersion>
+    <SharpNriPackageVersion>192.0.0-beta.2</SharpNriPackageVersion>
+    <SharpNriDescsPackageVersion>192.0.0-beta.2</SharpNriDescsPackageVersion>
 
     <!--
       The pinned Microsoft.Direct3D.DXC package, for SharpSlang.Dxc only. Slang compiles to
