@@ -130,6 +130,55 @@ public sealed class TargetValidationTests(ITestOutputHelper output)
     [ValidatorFact(Validator.SpirvVal)]
     public void Slang_compute_corpus_spirv_passes_spirv_val() => CheckCompute("spirv");
 
+    [PatchedFact("U37")]
+    public void A_member_packed_after_a_row_major_matrix_is_valid_under_dx_layout()
+    {
+        // U37, patched (0024): the matrix is emitted as row vectors, whose last takes no more than its
+        // size. Every shape of the report, and those that were valid before, in one test.
+        foreach (var fields in new[]
+                 {
+                     "row_major float3x3 a; float b;", "row_major float4x3 a; float b;", "row_major float2x2 a; float b;",
+                     "row_major float3x3 a; float p; float b;", "row_major float3x3 a[2]; float b;", "row_major half3x3 a; float b;",
+                     "column_major float3x3 a; float b;", "row_major float3x4 a; float b;", "float a[3][3]; float b;",
+                 })
+        {
+            var verdict = UnderDxLayout(fields);
+            Assert.True(verdict.Accepted, $"{fields}\n{verdict.Message}");
+        }
+    }
+
+    [ReleasePayloadFact("U37")]
+    public void A_member_packed_after_a_row_major_matrix_is_invalid_under_dx_layout()
+    {
+        // U37, asserted as wrong: the member is in the padding of the matrix's last row, which SPIR-V's
+        // matrix reaches over. The two ways a host avoids it are valid.
+        var verdict = UnderDxLayout("row_major float3x3 a; float b;");
+        Assert.False(verdict.Accepted);
+        Assert.Contains("overlaps previous member", verdict.Message, StringComparison.Ordinal);
+        Assert.True(UnderDxLayout("row_major float3x3 a; float4 b;").Accepted);
+        Assert.True(UnderDxLayout("float b; row_major float3x3 a;").Accepted);
+    }
+
+    private static Verdict UnderDxLayout(string fields)
+    {
+        Assert.SkipWhen(TargetValidators.Unavailable(Validator.SpirvVal) is not null, TargetValidators.Unavailable(Validator.SpirvVal) ?? "");
+        using var global = SlangGlobalSession.Create();
+        using var session = global.CreateSessionFromCommandLine("-target", "spirv", "-profile", "spirv_1_5", "-fvk-use-dx-layout");
+        using var module = session.LoadModuleFromSource("packed", "packed.slang", $$"""
+            struct S { {{fields}} };
+            ConstantBuffer<S> c;
+            RWStructuredBuffer<float> o;
+            float first(float x) { return x; }
+            float first(float4 x) { return x.x; }
+            float first(float3 x) { return x.x; }
+            [shader("compute")]
+            [numthreads(1, 1, 1)]
+            void main() { o[0] = first(c.a[1][1]) + first(c.b); }
+            """);
+        using var entry = module.FindEntryPoint("main");
+        using var program = session.Link(module, entry);
+        return TargetValidators.SpirvVal("dx-layout", program.GetEntryPointCodeBytes(0, 0), ["--scalar-block-layout"]);
+    }
     [ValidatorFact(Validator.DxilValidator)]
     public void Slang_compute_corpus_dxil_passes_the_dxil_dll_validator() => CheckCompute("dxil");
 

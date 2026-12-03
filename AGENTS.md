@@ -31,6 +31,7 @@ against. .NET 11 / C# 15, xunit.v3 on Microsoft.Testing.Platform.
 | `dxc/` | `SharpSlang.Dxc`, build targets only: copies Microsoft's dxc out of `Microsoft.Direct3D.DXC` |
 | `pipeline/` | `SharpSlang.Pipeline`: the reader (`ProgramLayout`, `ShaderPackage`, `SpirvModule`), no native dependency |
 | `bake/` | `SharpSlang.Pipeline.Bake`: the cooker (`ReflectionWalker`, `ShaderPackageBaker`, the snapshot-returning extensions) |
+| `codegen/` | `SharpSlang.Pipeline.CodeGen`: the C# a shader and its host share (`ShaderCodeGenerator`), checked across targets |
 | `pipeline-nri/` | `SharpSlang.Pipeline.NRI`: the projection onto SharpNRI's descs, stored in a package at bake time |
 | `tests/SharpSlang.Tests/` | the suite |
 | `tests/SharpSlang.Prober/` | child-process host for questions whose answer may end the process |
@@ -97,6 +98,7 @@ L0  dotnet/Native/       ClangSharp output. Only SlangApi.cs holds DllImports
 ```
 
 ```
+SharpSlang.Pipeline.CodeGen -> SharpSlang.Pipeline.Bake            C# from shaders, at build time
 SharpSlang.Pipeline.Bake  -> SharpSlang, SharpSlang.Pipeline       the cooker
 SharpSlang.Pipeline.NRI   -> SharpSlang.Pipeline, SharpNRI.Descs   the projection, stored at bake time
 SharpSlang.Pipeline       -> SharpSlang.Descs                      the reader: no compiler
@@ -202,7 +204,7 @@ Everything a consumer could use is bound (Decisions); what is left, measured by 
 | `SharpSlang` | `runtimes/<rid>/native/`: `slang-compiler`, `slang-glslang` (carries `spirv-opt`); `standard-modules/<rid>/slang-standard-module-<version>/`; `licenses/<rid>/` | win-x64, linux-x64, linux-arm64 in a release; osx-arm64 is a zip on the release. Built from `slang/` by `tools/build-native.ps1`. `buildTransitive/SharpSlang.targets` puts the module folder beside the compiler and the notices beside the application |
 | `SharpSlang.Descs` | none | `SharpSlang` and `SharpSlang.Pipeline` depend on it exactly; another restored version fails the build (`SHARPSLANG005`) |
 | `SharpSlang.Dxc` | none | targets only; exact dependency on `Microsoft.Direct3D.DXC` `[$(DxcPackageVersion)]`; copies `dxcompiler.dll` and `dxil.dll` on win-x64; another version fails the build (`SHARPSLANG011`) |
-| `SharpSlang.Pipeline`, `.Bake`, `.NRI` | none | exact dependencies as under Layers; the projection on `SharpNRI.Descs` `[$(SharpNriDescsPackageVersion)]`, no `NRI` library |
+| `SharpSlang.Pipeline`, `.Bake`, `.CodeGen`, `.NRI` | none | exact dependencies as under Layers; the projection on `SharpNRI.Descs` `[$(SharpNriDescsPackageVersion)]`, no `NRI` library |
 
 - **Standard modules.** An `import` the session's search paths do not resolve is looked for in
   `<directory of the library exporting slang_createGlobalSession>/slang-standard-module-<version>/`,
@@ -225,7 +227,7 @@ Everything a consumer could use is bound (Decisions); what is left, measured by 
   commit; Source Link is the SDK's own and maps the repository and `slang/` to their commits,
   checked by `check-packages.ps1`. The native symbols (`SLANG_ENABLE_SPLIT_DEBUG_INFO`) go on the
   GitHub release as zips, checked against the library by `tools/ci/native-symbols.ps1`.
-- **Trimming and Native AOT** are declared (`IsAotCompatible`) on the five assemblies; the layout's
+- **Trimming and Native AOT** are declared (`IsAotCompatible`) on the six assemblies; the layout's
   JSON is a source-generated `JsonSerializerContext` (`ProgramLayoutJson`), so a cooker published
   with Native AOT warns nothing. `Assembly.Location` (empty in single-file and AOT) is handled where
   read and suppressed with that justification.
@@ -238,7 +240,7 @@ Everything a consumer could use is bound (Decisions); what is left, measured by 
   WithoutNeuralNumerics` stages workgraph and functional only (most of the size is the numerics
   modules); the default, `All`, is the release's set.
 - **Versions**: `SharpSlangVersion` is the release (`SharpSlang`, `.Dxc`, `.Pipeline.Bake`,
-  `.Pipeline.NRI`); `SharpSlangDescsVersion` and `SharpSlangPipelineVersion` move only when their
+  `.Pipeline.CodeGen`, `.Pipeline.NRI`); `SharpSlangDescsVersion` and `SharpSlangPipelineVersion` move only when their
   sources change (`tools/ci/descs-version.ps1`). Dependencies between this repository's packages
   are exact.
 
@@ -543,11 +545,16 @@ The owner's, unless said otherwise.
   set, so every leg restores the payload built from source with `patches/`. A release packs payloads
   built from source with the patches, whatever the variable says.
 - **Name: SharpSlang. Packages: `SharpSlang`, `.Descs`, `.Dxc`, `.Pipeline`, `.Pipeline.Bake`,
-  `.Pipeline.NRI`.** The pipeline packages fill the template's `<Binding>.<Feature>` slot and use
+  `.Pipeline.CodeGen`, `.Pipeline.NRI`.** The pipeline packages fill the template's `<Binding>.<Feature>` slot and use
   only the binding's public API; the reader is separate from the cooker so an application that
   ships baked packages carries no compiler, and the NRI projection is separate so the reader does not
   pull NRI's descs.
 - **The binding knows nothing of the pipeline** (no `InternalsVisibleTo`).
+- **Code generation is a neutral library** (owner, 2026-12-03): no graphics API, engine or math library
+  but System.Numerics, which a host replaces (`MapType`); the generated file references nothing of
+  SharpSlang. Not a Roslyn generator: one is .NET Standard 2.0 and would hold the native compiler in
+  the IDE and the build server. A build package that runs it in a process of its own comes after the
+  output has settled.
 - **No Vulkan projection**: the pipeline projects onto NRI only, at bake time
   (`SharpSlang.Pipeline.NRI` runs in the cooker); the raw-Vulkan validation oracle runs on SharpNRI's
   validated Vulkan device.
@@ -827,6 +834,7 @@ defect, it stays while Slang's release payload is supported.
 
 - **A function without `[shader(...)]` is invisible to `FindEntryPoint(name)`**; the overload taking
   a `SlangStage` reaches it.
+- **An entry point that calls another entry point ends the process** (U38). Caller's rule: share a plain function.
 - **Link-time options**: `linkWithOptions` accepts every option and ignores many (U16). Handled:
   `LinkTimeOptions` types the ones that take effect (`Optimization`, `FloatingPointMode`); the rest
   go through `RawEntries`, and a raw entry and its typed form emit the same bytes.
@@ -919,6 +927,28 @@ both ways.
 - **The binding has no per-frame API**: every `SharpSlang` call compiles, links, reflects or hands out
   code once per shader variant.
 
+### Code generation
+
+- **Asked of Slang's reflection per target, compared, then written.** A struct two targets lay out
+  differently is refused by field. Caller's rule: compile SPIR-V with `-fvk-use-dx-layout`, or pad.
+- **An HLSL target's layouts are DXIL's** and need no dxc (`An_HLSL_targets_layouts_are_DXILs`). Slang
+  refuses one target twice in a session, so each of two SPIR-V layouts needs a session of its own.
+- **`-fvk-use-dx-layout` and a row-major matrix** (U37): a member packed into the padding of its last row
+  makes the module invalid. Caller's rule with Slang's release: such a matrix last, or before a member
+  that starts a register.
+- **A nested struct or array ends where its last value does**, not at its stride: D3D packs the next
+  member there, and C# that reached further would overwrite it. The generator checks every field
+  against the next (a struct of a structured buffer is its stride, which an element is from the next).
+- **A layout's type is what is stored**: an enum's is its integer and a `DescriptorHandle`'s is not a
+  handle, so those two are read from the declaration. Inside a generic the declaration names only the
+  parameter, and they come out as what is stored.
+- **Enum values are in no reflection**: a module of constants asks for them, so an enum has to be public.
+  `import "<SlangModule.Name>"` reaches a module however it was loaded. A float constant's value is in
+  reflection, a double's is not.
+- **Slang hands every integer over as a signed 64-bit one** (`uint64_t` max is -1).
+- **`MatrixLayout.Stride` is derived** (`MatrixStrideTests`): the total over the rows holds only where the
+  last row is padded.
+
 ### NRI projection
 
 - **Projected at bake time**: `package.WithNriProjection(options)` stores the projection as a section,
@@ -989,6 +1019,7 @@ Oracles, each outside the binding:
 | every platform cooks the same asset | the CI `digests` job across legs |
 | the reader carries no compiler; the binding knows nothing of the pipeline | `AssemblySplitTests`, from metadata |
 | the stored projection is the projection | `NriPackageTests` |
+| generated C# holds the bytes the shader reads | `CodeGenDeviceTests`: a host written against it, dispatched on Vulkan and D3D12; `CodeGenTests`: compiled, .NET asked its sizes and offsets |
 | the loaded parts are the built ones | `VersionGuardTests` |
 | public surface | `PublicApiTests` against approved files |
 | per-frame calls allocate nothing | `AllocationTests`, `AllocationCoverageTests` |
@@ -1071,7 +1102,7 @@ Manual, from `master` (`release.yml`). Before starting: pack on Linux as the wor
    docs, lint and zero-alloc green for the tree (or a first-parent commit differing only in docs).
 2. **native**: win-x64, linux-x64 (Ubuntu 22.04), linux-arm64 (Ubuntu 22.04 arm) from source through
    the payload action, and the symbol zips.
-3. **pack**: the six packages on Linux; a Descs or reader version already on nuget.org is taken from
+3. **pack**: the seven packages on Linux; a Descs or reader version already on nuget.org is taken from
    there; `check-packages.ps1` and `api-changes.ps1`.
 4. **consume** on win-x64, linux-x64 and linux-arm64.
 5. **release**: build provenance (`actions/attest`) for the native libraries, the packages built

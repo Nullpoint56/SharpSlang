@@ -144,16 +144,24 @@
             Dependencies = @{ 'SharpSlang' = '[{Version}]'; 'SharpSlang.Pipeline' = '[{PipelineVersion}]' }
             Assemblies = $true
         }
+        @{
+            # The code generator: the C# of what a shader and its host share, on the cooker.
+            Id = 'SharpSlang.Pipeline.CodeGen'; Project = 'codegen/SharpSlang.Pipeline.CodeGen.csproj'; Version = 'Version'
+            Files = @('lib/net11.0/SharpSlang.Pipeline.CodeGen.dll', 'lib/net11.0/SharpSlang.Pipeline.CodeGen.xml', 'lib/net11.0/SharpSlang.Pipeline.CodeGen.pdb', 'README.md')
+            Forbidden = @('^runtimes/', '^licenses/', 'slang-compiler')
+            Dependencies = @{ 'SharpSlang.Pipeline.Bake' = '[{Version}]' }
+            Assemblies = $true
+        }
     )
 
     # tools/consume (consume.ps1): what each kind of run references (Optional: when packed), the
     # namespaces its Program.cs names, and its mode define. core, the cooker (the binding, dxc, the
-    # baker and the NRI projection stored at bake time), runs portable, `run -r`, `publish -r` and
+    # baker, the NRI projection stored at bake time and the code generator), runs portable, `run -r`, `publish -r` and
     # Native AOT; reader, nri and dxc are the optional packages alone.
     Consume = @{
         Runs = @{
-            core   = @{ Packages = @('SharpSlang', 'SharpSlang.Dxc', 'SharpSlang.Pipeline.Bake', 'SharpSlang.Pipeline.NRI')
-                        Usings = @('SharpSlang', 'SharpSlang.Native', 'SharpSlang.Baking', 'SharpSlang.Pipeline.NRI'); Defines = @('CONSUME_CORE', 'CONSUME_BAKE', 'CONSUME_NRI') }
+            core   = @{ Packages = @('SharpSlang', 'SharpSlang.Dxc', 'SharpSlang.Pipeline.Bake', 'SharpSlang.Pipeline.NRI', 'SharpSlang.Pipeline.CodeGen')
+                        Usings = @('SharpSlang', 'SharpSlang.Native', 'SharpSlang.Baking', 'SharpSlang.Pipeline.NRI', 'SharpSlang.CodeGen'); Defines = @('CONSUME_CORE', 'CONSUME_BAKE', 'CONSUME_NRI', 'CONSUME_CODEGEN') }
             reader = @{ Packages = @('SharpSlang.Pipeline'); Usings = @('SharpSlang.Baking'); Defines = @('CONSUME_READER') }
             nri    = @{ Packages = @('SharpSlang.Pipeline.NRI'); Usings = @('SharpSlang.Baking', 'SharpSlang.Pipeline.NRI'); Defines = @('CONSUME_READER', 'CONSUME_NRI') }
             dxc    = @{ Packages = @('SharpSlang.Dxc'); Usings = @(); Defines = @('CONSUME_DXC') }

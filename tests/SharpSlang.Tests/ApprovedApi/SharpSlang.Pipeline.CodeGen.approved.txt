@@ -1,0 +1,60 @@
+namespace SharpSlang.CodeGen
+{
+    public readonly struct HostType : System.IEquatable<SharpSlang.CodeGen.HostType>
+    {
+        public HostType(string Name, int Size) { }
+        public string Name { get; init; }
+        public int Size { get; init; }
+    }
+    public sealed class HostTypeContext
+    {
+        public ulong Size { get; }
+        public string Target { get; }
+        public SharpSlang.SlangType Type { get; }
+        public string Struct(SharpSlang.SlangType type, SharpSlang.Native.LayoutRules rules = 2) { }
+    }
+    public sealed class ShaderCode : System.IEquatable<SharpSlang.CodeGen.ShaderCode>
+    {
+        public ShaderCode(string Source, System.Collections.Generic.IReadOnlyList<SharpSlang.CodeGen.ShaderCodeStruct> Structs) { }
+        public string Source { get; init; }
+        public System.Collections.Generic.IReadOnlyList<SharpSlang.CodeGen.ShaderCodeStruct> Structs { get; init; }
+    }
+    public sealed class ShaderCodeException : System.Exception
+    {
+        public ShaderCodeException(string message) { }
+        public ShaderCodeException(string message, SharpSlang.SlangSourceLocation? location) { }
+        public ShaderCodeException(string message, System.Exception innerException) { }
+        public SharpSlang.SlangSourceLocation? Location { get; }
+    }
+    public sealed class ShaderCodeGenerator
+    {
+        public ShaderCodeGenerator(SharpSlang.CodeGen.ShaderCodeOptions options) { }
+        public SharpSlang.CodeGen.ShaderCodeTarget AddTarget(string name, SharpSlang.SlangSession session, int targetIndex) { }
+        public SharpSlang.CodeGen.ShaderCode Generate() { }
+    }
+    public sealed class ShaderCodeOptions : System.IEquatable<SharpSlang.CodeGen.ShaderCodeOptions>
+    {
+        public ShaderCodeOptions() { }
+        public bool IsPublic { get; init; }
+        public System.Func<SharpSlang.CodeGen.HostTypeContext, SharpSlang.CodeGen.HostType?>? MapType { get; init; }
+        public string MarkerAttribute { get; init; }
+        public System.Func<string, string> Name { get; init; }
+        public required string Namespace { get; init; }
+        public static string Pascal(string name) { }
+    }
+    public sealed class ShaderCodeStruct : System.IEquatable<SharpSlang.CodeGen.ShaderCodeStruct>
+    {
+        public ShaderCodeStruct(string SlangName, string Name, int Size, ulong LayoutHash) { }
+        public ulong LayoutHash { get; init; }
+        public string Name { get; init; }
+        public int Size { get; init; }
+        public string SlangName { get; init; }
+    }
+    public sealed class ShaderCodeTarget
+    {
+        public string Name { get; }
+        public void AddModule(SharpSlang.SlangModule module, SharpSlang.Native.LayoutRules rules = 2) { }
+        public void AddProgram(string name, SharpSlang.LinkedProgram program) { }
+        public void AddType(SharpSlang.SlangModule module, string name, SharpSlang.Native.LayoutRules rules = 2) { }
+    }
+}

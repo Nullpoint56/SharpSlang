@@ -1,0 +1,175 @@
+Lower a row-major matrix of a D3D-packed constant buffer to row vectors for SPIR-V.
+
+D3D leaves the last row of a constant buffer's matrix unpadded, and `-fvk-use-dx-layout` gives the
+member after a `row_major float3x3` byte 44, as D3D does. KhronosTargetBufferElementTypeLoweringPolicy
+(source/slang/slang-ir-lower-buffer-element-type.cpp) keeps a matrix of a uniform buffer as an
+OpTypeMatrix, and a SPIR-V matrix with MatrixStride 16 ends at byte 48, so the two members overlap:
+spirv-val reports "Structure member 1 at offset 44 overlaps previous member ending at offset 47",
+the validation layer VUID-VkShaderModuleCreateInfo-pCode-08737, and Slang reports success.
+
+This lowers such a matrix to the matrix storage struct the pass already has, an array of row
+vectors, whose last element takes only its own size. Every offset stays what it was, and reflection
+with it. Only a matrix laid out by the D3D constant buffer rules whose rows do not fill their
+registers is affected; column-major matrices, whose SPIR-V form is row-major and already valid, and
+every other layout are emitted as before. A regression test is added as
+tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp.
+
+Measured on v2026.21 with SPIRV-Tools v2026.4: row-major 3x3, 4x3 and 2x2 matrices followed by a
+float are refused, on every platform.
+diff --git a/source/slang/slang-ir-lower-buffer-element-type.cpp b/source/slang/slang-ir-lower-buffer-element-type.cpp
+index b41560e08..aeafc04d0 100644
+--- a/source/slang/slang-ir-lower-buffer-element-type.cpp
++++ b/source/slang/slang-ir-lower-buffer-element-type.cpp
+@@ -3006,6 +3006,7 @@ struct KhronosTargetBufferElementTypeLoweringPolicy : DefaultBufferElementTypeLo
+             switch (config.addressSpace)
+             {
+             case AddressSpace::Uniform:
++                return canPackIntoPaddingOfLastRow(matrixType, config);
+             case AddressSpace::StorageBuffer:
+                 return false;
+             default:
+@@ -3016,6 +3017,30 @@ struct KhronosTargetBufferElementTypeLoweringPolicy : DefaultBufferElementTypeLo
+         return DefaultBufferElementTypeLoweringPolicy::shouldLowerMatrixType(matrixType, config);
+     }
+ 
++    // Return true if the layout rule can place the next member in the padding of the last row of
++    // `matrixType`. A row-major Slang matrix is a column-major SPIR-V matrix, which takes a whole
++    // `MatrixStride` for its last column, so such a member would overlap it and make the module
++    // invalid. The last element of an array takes no more than its own size, so the matrix is
++    // lowered to an array of row vectors.
++    bool canPackIntoPaddingOfLastRow(IRMatrixType* matrixType, TypeLoweringConfig config)
++    {
++        if (config.layoutRuleName != IRTypeLayoutRuleName::D3DConstantBuffer)
++            return false;
++        if (getIntVal(matrixType->getLayout()) == SLANG_MATRIX_LAYOUT_COLUMN_MAJOR)
++            return false;
++        IRBuilder builder(matrixType);
++        auto rowType =
++            builder.getVectorType(matrixType->getElementType(), matrixType->getColumnCount());
++        IRSizeAndAlignment rowSize;
++        if (SLANG_FAILED(getSizeAndAlignment(
++                target->getTargetReq(),
++                config.getLayoutRule(),
++                rowType,
++                &rowSize)))
++            return false;
++        return rowSize.size % 16 != 0;
++    }
++
+     virtual bool shouldAlwaysCreateLoweredStorageTypeForCompositeTypes(
+         TypeLoweringConfig config) override
+     {
+diff --git a/tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp b/tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp
+new file mode 100644
+index 000000000..81496b2ab
+--- /dev/null
++++ b/tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp
+@@ -0,0 +1,108 @@
++// unit-test-dx-layout-matrix-padding.cpp
++
++#include "slang-com-ptr.h"
++#include "slang.h"
++#include "unit-test/slang-unit-test.h"
++
++#include <stdint.h>
++#include <string.h>
++
++using namespace Slang;
++
++// With `-fvk-use-dx-layout` a member is placed in the padding of the last row of a matrix, as
++// Direct3D does. A SPIR-V matrix takes a whole `MatrixStride` for its last column, so the matrix
++// must not be emitted as one: the member would overlap it.
++
++SLANG_UNIT_TEST(dxLayoutMatrixPadding)
++{
++    const char* source = R"(
++        struct S
++        {
++            row_major float3x3 matrix;
++            float after;
++            row_major float2x2 narrow;
++            float last;
++        };
++        ConstantBuffer<S> constants;
++        RWStructuredBuffer<float> result;
++
++        [shader("compute")]
++        [numthreads(1, 1, 1)]
++        void computeMain()
++        {
++            result[0] = constants.matrix[1][2] + constants.after + constants.narrow[1][0] + constants.last;
++        }
++        )";
++
++    ComPtr<slang::IGlobalSession> globalSession;
++    SLANG_CHECK_ABORT(
++        slang_createGlobalSession(SLANG_API_VERSION, globalSession.writeRef()) == SLANG_OK);
++
++    slang::CompilerOptionEntry option = {};
++    option.name = slang::CompilerOptionName::ForceDXLayout;
++    option.value.kind = slang::CompilerOptionValueKind::Int;
++    option.value.intValue0 = 1;
++
++    slang::TargetDesc targetDesc = {};
++    targetDesc.format = SLANG_SPIRV;
++    targetDesc.profile = globalSession->findProfile("spirv_1_5");
++    targetDesc.compilerOptionEntries = &option;
++    targetDesc.compilerOptionEntryCount = 1;
++
++    slang::SessionDesc sessionDesc = {};
++    sessionDesc.targetCount = 1;
++    sessionDesc.targets = &targetDesc;
++
++    ComPtr<slang::ISession> session;
++    SLANG_CHECK_ABORT(globalSession->createSession(sessionDesc, session.writeRef()) == SLANG_OK);
++
++    ComPtr<slang::IBlob> diagnostics;
++    auto module = session->loadModuleFromSourceString(
++        "dxLayoutMatrixPadding",
++        "dxLayoutMatrixPadding.slang",
++        source,
++        diagnostics.writeRef());
++    SLANG_CHECK_ABORT(module != nullptr);
++
++    ComPtr<slang::IEntryPoint> entryPoint;
++    SLANG_CHECK_ABORT(
++        SLANG_SUCCEEDED(module->findEntryPointByName("computeMain", entryPoint.writeRef())));
++    slang::IComponentType* components[] = {module, entryPoint};
++    ComPtr<slang::IComponentType> program;
++    SLANG_CHECK_ABORT(SLANG_SUCCEEDED(session->createCompositeComponentType(
++        components,
++        2,
++        program.writeRef(),
++        diagnostics.writeRef())));
++    ComPtr<slang::IComponentType> linked;
++    SLANG_CHECK_ABORT(SLANG_SUCCEEDED(program->link(linked.writeRef(), diagnostics.writeRef())));
++    ComPtr<slang::IBlob> code;
++    SLANG_CHECK_ABORT(SLANG_SUCCEEDED(
++        linked->getEntryPointCode(0, 0, code.writeRef(), diagnostics.writeRef())));
++
++    // The members keep the offsets Direct3D gives them, and none is a matrix.
++    const uint32_t kOpMemberDecorate = 72;
++    const uint32_t kMatrixStride = 7;
++    const uint32_t kOffset = 35;
++    const uint32_t expected[] = {0, 44, 48, 72};
++    bool found[] = {false, false, false, false};
++    auto words = (const uint32_t*)code->getBufferPointer();
++    auto wordCount = code->getBufferSize() / sizeof(uint32_t);
++    for (size_t i = 5; i < wordCount;)
++    {
++        auto length = words[i] >> 16;
++        SLANG_CHECK_ABORT(length != 0);
++        if ((words[i] & 0xffff) == kOpMemberDecorate && length >= 4)
++        {
++            SLANG_CHECK(words[i + 3] != kMatrixStride);
++            if (words[i + 3] == kOffset && length >= 5)
++            {
++                for (int e = 0; e < 4; e++)
++                    found[e] = found[e] || words[i + 4] == expected[e];
++            }
++        }
++        i += length;
++    }
++    for (int e = 0; e < 4; e++)
++        SLANG_CHECK(found[e]);
++}

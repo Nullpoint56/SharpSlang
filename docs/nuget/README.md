@@ -25,6 +25,7 @@ byte[] spirv = program.GetEntryPointCodeBytes(0, targetIndex: 0);
 | `SharpSlang.Descs` | Slang's enums, descriptor structs and interface layouts as plain types, generated from `slang.h`; no native code |
 | `SharpSlang.Pipeline` | reads baked shader packages and their reflection snapshot; no native code, so an application that loads baked shaders carries no compiler |
 | `SharpSlang.Pipeline.Bake` | the cooker: reflects a linked program into the snapshot and bakes code and layout into a package |
+| `SharpSlang.Pipeline.CodeGen` | generates C# from shaders: structs with Slang's own offsets, enums, constants, parameter names and vertex inputs, checked on every target; the generated file depends on nothing |
 | `SharpSlang.Pipeline.NRI` | projects the snapshot onto [NRI](https://github.com/NVIDIA-RTX/NRI)'s descs through `SharpNRI.Descs`, stored in the package at bake time |
 | `SharpSlang.Dxc` | build targets that copy `dxcompiler.dll` and `dxil.dll` from Microsoft's `Microsoft.Direct3D.DXC` at the pinned version, for DXIL on win-x64, and fail the build on another version; your restore takes Microsoft's package |
 

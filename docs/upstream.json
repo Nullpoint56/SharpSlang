@@ -396,6 +396,29 @@
       "test": null,
       "state": "known issue: the stray file is only named among the dependency files, never read: a broken one there leaves the compile unchanged; the fix is in how Slang compiles the standard modules (owner decision: the moderate and large defects patched, the rest known issues)",
       "verified": "v2026.21"
+    },
+    {
+      "id": "U37",
+      "title": "`-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding",
+      "area": "SPIR-V",
+      "kind": "Slang defect",
+      "patch": "0024-dx-layout-matrix-padding.patch",
+      "test": "TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_valid_under_dx_layout",
+      "state": "patched",
+      "verified": "v2026.21"
+    },
+    {
+      "id": "U38",
+      "title": "Compiling an entry point that calls another entry point ends the process",
+      "area": "SPIR-V",
+      "kind": "Slang defect",
+      "patch": null,
+      "test": null,
+      "state": "unpatched",
+      "verified": "v2026.21",
+      "upstream": [
+        "#13730"
+      ]
     }
   ]
 }

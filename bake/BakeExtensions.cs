@@ -26,6 +26,17 @@ public static class LinkedProgramReflectionExtensions
         ReflectionWalker.WalkDeclarations(module);
 
     /// <summary>
+    /// Bytes from one row of a matrix to the next (from one column to the next where it is
+    /// column-major), which Slang does not report: <see cref="MatrixLayout.Stride"/> of a layout that
+    /// was not walked. 0 for a type that is no matrix.
+    /// </summary>
+    public static ulong GetMatrixStride(this SlangTypeLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        return ReflectionWalker.MatrixStride(layout);
+    }
+
+    /// <summary>
     /// Supplies concrete arguments to a generic declaration and reports the resulting type and its
     /// layout.
     /// </summary>
