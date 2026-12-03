@@ -66,8 +66,9 @@ Two long-lived branches:
 - **The local feed** is the folder SharpNRI's `tools/pack-local.ps1` fills on the owner's machine
   (`$env:SHARPNRI_LOCAL_FEED`, or `nuget-local` in the user's profile), added by
   `Directory.Build.props`; win-x64 only, so `next` is verified on Windows there and has no CI.
-  `tools/pack-local.ps1` tests and packs `SharpSlang.Pipeline.NRI` as `<major>.0.0-next.N` into it;
-  the other packages come from nuget.org. Nothing on `next` is published.
+  `tools/pack-local.ps1` tests and packs every package of the release version into it as
+  `<major>.0.0-next.N` (they depend on each other exactly), with this machine's native library only;
+  the reader and the Descs come from nuget.org. Nothing on `next` is published.
 - **Moving `next`'s SharpNRI**: set both pins, diff NRI's `Source/VK/PipelineLayoutVK.hpp`,
   `Source/D3D12/PipelineLayoutD3D12.hpp` and `Include/NRIDescs.h` between the two NRI commits (NRI's
   main changes under one `NRI_VERSION`), re-read the rules `NriProjectionTests` names if one moved,
