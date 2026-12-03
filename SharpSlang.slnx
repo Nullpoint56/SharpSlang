@@ -77,6 +77,7 @@
     <File Path="tools/ci/release-version.ps1" />
     <File Path="tools/ci/native-symbols.ps1" />
     <File Path="tools/ci/patch-registry.ps1" />
+    <File Path="tools/ci/slang-reminder.ps1" />
   </Folder>
   <Folder Name="/.github/">
     <File Path=".github/workflows/ci.yml" />
@@ -84,6 +85,7 @@
     <File Path=".github/workflows/regen.yml" />
     <File Path=".github/workflows/coverage.yml" />
     <File Path=".github/workflows/release.yml" />
+    <File Path=".github/workflows/slang-reminder.yml" />
     <File Path=".github/actions/slang-payload/action.yml" />
   </Folder>
   <Project Path="descs/SharpSlang.Descs.csproj" />
