@@ -51,6 +51,7 @@ dotnet add package SharpSlang.Pipeline.Bake --prerelease
 | `SharpSlang` | the binding and Slang's native library | wherever you compile shaders |
 | `SharpSlang.Descs` | Slang's enums and structs, no native code | anywhere |
 | `SharpSlang.Pipeline.Bake` | the reflection snapshot and the baker, on top of `SharpSlang` | your asset pipeline |
+| `SharpSlang.Pipeline.CodeGen` | generates the C# structs, enums and names a shader shares with its host | your build or asset pipeline |
 | `SharpSlang.Pipeline` | reads baked packages; no native dependency | the shipped game |
 | `SharpSlang.Pipeline.NRI` | NRI pipeline layouts and shader descs, through `SharpNRI.Descs`; no native dependency | cooker or game |
 | `SharpSlang.Dxc` | build targets that copy Microsoft's dxc from `Microsoft.Direct3D.DXC`, so Slang can emit DXIL | an asset pipeline targeting D3D12 (win-x64) |
@@ -73,7 +74,7 @@ verify <file> --repo Nullpoint56/SharpSlang`.
 
 ## What is tested
 
-The suite has **1267 tests**, run against oracles rather than values typed by hand:
+The suite has **1315 tests**, run against oracles rather than values typed by hand:
 - a C++ probe that checks every struct and all 279 `DllImport` entry points against `slang.h`;
 - the Khronos and D3D12 validation layers, judging real NRI pipelines built from a 33-shader corpus;
 - Slang's own reflection tests;

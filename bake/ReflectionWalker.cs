@@ -1680,6 +1680,11 @@ public static class ReflectionWalker
             : total / (ulong)major;
     }
 
+    internal static ulong MatrixStride(SlangTypeLayout layout) =>
+        layout.Type is { Kind: SlangTypeKind.SLANG_TYPE_KIND_MATRIX } type
+            ? MatrixStride(ReadSizes(layout), layout.MatrixLayoutMode, ElementScalar(type), (int)type.RowCount, (int)type.ColumnCount)
+            : 0;
+
     private static ulong ScalarSize(SlangScalarType type) => type switch
     {
         SlangScalarType.SLANG_SCALAR_TYPE_FLOAT64 or SlangScalarType.SLANG_SCALAR_TYPE_INT64

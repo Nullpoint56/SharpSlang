@@ -33,7 +33,7 @@
     }
 
     # Test coverage: the modules measured (file names, no extension)
-    Modules = @('SharpSlang', 'SharpSlang.Descs', 'SharpSlang.Pipeline', 'SharpSlang.Pipeline.Bake', 'SharpSlang.Pipeline.NRI')
+    Modules = @('SharpSlang', 'SharpSlang.Descs', 'SharpSlang.Pipeline', 'SharpSlang.Pipeline.Bake', 'SharpSlang.Pipeline.CodeGen', 'SharpSlang.Pipeline.NRI')
 
     # Report areas by source path, first match wins; $null = not counted: the generated L0, and
     # what source generators write under obj/ (System.Text.Json's serializer for the layout,
@@ -44,6 +44,7 @@
         @{ Path = 'descs/obj/';          Area = $null }
         @{ Path = 'pipeline/obj/';       Area = $null }
         @{ Path = 'bake/obj/';           Area = $null }
+        @{ Path = 'codegen/obj/';        Area = $null }
         @{ Path = 'pipeline-nri/obj/';   Area = $null }
         @{ Path = 'dotnet/Interop/';     Area = 'L1 dotnet/Interop' }
         @{ Path = 'dotnet/Core/';        Area = 'L2 dotnet/Core' }
@@ -52,13 +53,14 @@
         @{ Path = 'descs/';              Area = 'SharpSlang.Descs (descs/)' }
         @{ Path = 'pipeline/';           Area = 'SharpSlang.Pipeline (pipeline/)' }
         @{ Path = 'bake/';               Area = 'SharpSlang.Pipeline.Bake (bake/)' }
+        @{ Path = 'codegen/';            Area = 'SharpSlang.Pipeline.CodeGen (codegen/)' }
         @{ Path = 'pipeline-nri/';       Area = 'SharpSlang.Pipeline.NRI (pipeline-nri/)' }
     )
 
     # The measured inputs: these entries of the measured commit's tree are recorded, and -Check
     # compares them with HEAD's. A path that does not exist (patches/, before the first patch) is
     # recorded as absent, and its appearing counts as a change.
-    Inputs = @('dotnet', 'descs', 'pipeline', 'bake', 'pipeline-nri', 'dxc', 'tests', 'patches', 'slang', 'NativeSplit.props')
+    Inputs = @('dotnet', 'descs', 'pipeline', 'bake', 'codegen', 'pipeline-nri', 'dxc', 'tests', 'patches', 'slang', 'NativeSplit.props')
 
     # The pin, for the report's upstream ref; the payload's payload.json says whether it is that
     # release's binaries or a source build, and which patches it carries.

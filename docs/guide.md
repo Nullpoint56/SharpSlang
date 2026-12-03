@@ -14,6 +14,7 @@ recalled — and the traps flagged along the way are the ones that actually bit 
 - [Compiling](#compiling)
 - [Reflecting](#reflecting)
 - [Filling a uniform buffer](#filling-a-uniform-buffer)
+- [Generating C#](#generating-c)
 - [Projecting to NRI](#projecting-to-nri)
 - [Targeting D3D12](#targeting-d3d12)
 - [Specialization constants](#specialization-constants)
@@ -296,6 +297,64 @@ Arrays have `ElementStride` — a `float2[3]` in a constant buffer strides 16, n
 "I do not know" with a number near `ulong.MaxValue`, not with a null,
 and a field after an array whose length is a specialization constant has no offset until the
 pipeline is created.
+
+## Generating C#
+
+`SharpSlang.Pipeline.CodeGen` writes the C# a shader shares with its host, so the host fills a struct
+instead of computing offsets. Run it in the asset pipeline or a build step; the file it writes
+references nothing of SharpSlang.
+
+```csharp
+using SharpSlang.CodeGen;
+
+var generator = new ShaderCodeGenerator(new ShaderCodeOptions { Namespace = "Game.Shaders" });
+foreach (var (name, arguments) in new[]
+{
+    ("vulkan", new[] { "-target", "spirv", "-profile", "spirv_1_5", "-fvk-use-dx-layout" }),
+    ("d3d12",  new[] { "-target", "hlsl", "-profile", "sm_6_5" }),   // DXIL's layouts, without dxc
+})
+{
+    using var session = global.CreateSessionFromCommandLine(arguments);
+    using var module  = session.LoadModule("lighting");
+    using var entry   = module.FindEntryPoint("main");
+    using var program = session.Link(module, entry);
+
+    var target = generator.AddTarget(name, session, 0);
+    target.AddProgram("Lighting", program);   // the structs its buffers hold, parameter names, vertex inputs, thread groups
+    target.AddModule(module);                 // what it marks [Shared], read by a program or not
+}
+
+File.WriteAllText("Lighting.g.cs", generator.Generate().Source);
+```
+
+```csharp
+var material = new Material { Tint = new(1, 0, 0), Kind = Kind.SpotLight };
+material.Rough[2] = 0.5f;                                              // 16 bytes apart, only the floats written
+ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(new ReadOnlySpan<Material>(in material));
+var (set, range) = nri.Range(Lighting.Parameters.GMaterial)!.Value;    // or however your renderer finds a parameter
+```
+
+**Every target the shader ships on is added**, and one struct has to be right on all of them. Vulkan and
+D3D12 lay structs out differently by default, and `Generate` refuses the first that differs, naming the
+field and both bytes. Compiling SPIR-V with `-fvk-use-dx-layout` makes them agree, and asks
+`VK_EXT_scalar_block_layout` (core in Vulkan 1.2, a feature to enable) of the device. One shape it makes
+invalid on Vulkan: a `row_major` matrix narrower than four columns in a constant buffer, with a smaller
+member right after it. Put such a matrix last, or before a member that starts a register.
+
+- **What is marked**: `AddModule` generates structs and `static const` integers, bools and floats with the
+  attribute `ShaderCodeOptions.MarkerAttribute` names, which the shader declares for itself:
+  `[__AttributeUsage(_AttributeTargets.Struct)] [__AttributeUsage(_AttributeTargets.Var)] public struct
+  SharedAttribute {};`. `AddType` generates one by name. Either lays it out as a structured buffer's
+  element unless told otherwise.
+- **Types**: `float2` to `float4` and `float4x4` are System.Numerics'; other vectors and matrices, and
+  `bool` (four bytes in a shader), are small structs generated with the rest. `MapType` puts your own
+  in their place, and is how a `DescriptorHandle` or a pointer gets a type; unmapped, they are refused.
+- **Matrices keep the shader's memory**: a column-major one's rows in C# are its columns, so a
+  `Matrix4x4` used the .NET way (`v * M`) is the shader's `mul(M, v)`; a row-major one is `mul(v, M)`.
+- **One struct, one layout**: a struct read by a constant buffer and by a structured buffer, which pack
+  differently, is refused where the two differ.
+- **`LayoutHash`** is on every struct and in `ShaderCode.Structs`: keep it with a cooked shader to tell
+  that the C# was generated from another layout.
 
 ## Projecting to NRI
 
@@ -1016,6 +1075,7 @@ The section column says where the guide covers it.
 | A shader using `sample` interpolation is refused | Since Slang 2026.21 the module declares `SampleRateShading`, so the device must enable `sampleRateShading` (2026.14.1 emitted a module spirv-val rejected). | [Projecting to NRI](#projecting-to-nri) |
 | `ParameterBlocksUseRegisterSpaces` changes nothing | It is byte-for-byte inert on SPIR-V: a `ParameterBlock` takes a space of its own either way. | [Reflecting](#reflecting) |
 | A cook fails a different shader each time with `SLANG_FAIL`, and each passes alone; or ships different bytes with no symptom at all | One global session shared across threads. It sometimes fails as `SLANG_FAIL` on one module instead of crashing, which a per-shader error log blames on the file, and has been measured returning success with different SPIR-V. Give each thread its own global session, or lock. | [Threads](#threads) |
+| `vkCreateShaderModule` reports a structure member overlapping the one before it | The shader was compiled with `-fvk-use-dx-layout` and a member sits in the padding of a `row_major` matrix's last row. Put the matrix last, or before a member that starts a register. | [Generating C#](#generating-c) |
 | Uniform offsets differ between the Vulkan and the D3D12 build of one shader | Offsets are per target: std140 over-aligns a struct member and rounds its size up where D3D packing does neither (byte 32 on Vulkan, 24 on D3D, same source). Reflect against the target you run on; a baked layout belongs to its target. | [Targeting D3D12](#targeting-d3d12) |
 | `FindEntryPoint(name)` finds nothing and `EntryPointCount` is 0 | The function has no `[shader("...")]` attribute, so Slang does not know its stage. Use the overload taking a `SlangStage`. | [Compiling](#compiling) |
 | SPIR-V larger than expected, with error E00100 on a session's first compile and nothing after | `slang-glslang` (where `spirv-opt` lives) is missing beside the compiler, so the module is not optimised. `RequireSpirvOptimizer` (on by default) refuses at session creation instead. | [Diagnostics](#diagnostics) |

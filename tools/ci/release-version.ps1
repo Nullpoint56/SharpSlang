@@ -5,7 +5,8 @@
 
 .DESCRIPTION
   The versions live in Directory.Build.props (AGENTS.md#native-packages): SharpSlangVersion is the
-  release (SharpSlang, SharpSlang.Dxc, SharpSlang.Pipeline.Bake, SharpSlang.Pipeline.NRI),
+  release (SharpSlang, SharpSlang.Dxc, SharpSlang.Pipeline.Bake, SharpSlang.Pipeline.CodeGen,
+  SharpSlang.Pipeline.NRI),
   SharpSlangDescsVersion and SharpSlangPipelineVersion move only when their sources change. Each
   project's <Version> is the text $(SharpSlangVersion) or the like, so reading the csproj text
   gives the property's name, not its value: publish.yml did that and would have refused every
@@ -43,6 +44,7 @@ $projects = [ordered]@{
     'dotnet/SharpSlang.csproj'                    = 'SharpSlangVersion'
     'dxc/SharpSlang.Dxc.csproj'                   = 'SharpSlangVersion'
     'bake/SharpSlang.Pipeline.Bake.csproj'        = 'SharpSlangVersion'
+    'codegen/SharpSlang.Pipeline.CodeGen.csproj'  = 'SharpSlangVersion'
     'pipeline-nri/SharpSlang.Pipeline.NRI.csproj' = 'SharpSlangVersion'
     'descs/SharpSlang.Descs.csproj'               = 'SharpSlangDescsVersion'
     'pipeline/SharpSlang.Pipeline.csproj'         = 'SharpSlangPipelineVersion'

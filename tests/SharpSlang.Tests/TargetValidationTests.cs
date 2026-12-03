@@ -130,6 +130,37 @@ public sealed class TargetValidationTests(ITestOutputHelper output)
     [ValidatorFact(Validator.SpirvVal)]
     public void Slang_compute_corpus_spirv_passes_spirv_val() => CheckCompute("spirv");
 
+    [ValidatorFact(Validator.SpirvVal)]
+    public void A_member_packed_after_a_row_major_matrix_is_invalid_under_dx_layout()
+    {
+        // U37, asserted as wrong: -fvk-use-dx-layout places the member where D3D does, in the padding
+        // of the matrix's last row, which SPIR-V's matrix reaches over. The three beside it are the
+        // ways a host avoids it, and are valid.
+        Assert.False(Valid("row_major float3x3 a; float b;"));
+        Assert.True(Valid("row_major float3x3 a; float4 b;"));
+        Assert.True(Valid("float b; row_major float3x3 a;"));
+        Assert.True(Valid("float a[3][3]; float b;"));
+
+        static bool Valid(string fields)
+        {
+            using var global = SlangGlobalSession.Create();
+            using var session = global.CreateSessionFromCommandLine("-target", "spirv", "-profile", "spirv_1_5", "-fvk-use-dx-layout");
+            using var module = session.LoadModuleFromSource("packed", "packed.slang", $$"""
+                struct S { {{fields}} };
+                ConstantBuffer<S> c;
+                RWStructuredBuffer<float> o;
+                [shader("compute")]
+                [numthreads(1, 1, 1)]
+                void main() { o[0] = c.a[1][1] + c.b{{(fields.Contains("float4 b", StringComparison.Ordinal) ? ".x" : "")}}; }
+                """);
+            using var entry = module.FindEntryPoint("main");
+            using var program = session.Link(module, entry);
+            var verdict = TargetValidators.SpirvVal("dx-layout", program.GetEntryPointCodeBytes(0, 0), ["--scalar-block-layout"]);
+            if (!verdict.Accepted) Assert.Contains("overlaps previous member", verdict.Message, StringComparison.Ordinal);
+            return verdict.Accepted;
+        }
+    }
+
     [ValidatorFact(Validator.DxilValidator)]
     public void Slang_compute_corpus_dxil_passes_the_dxil_dll_validator() => CheckCompute("dxil");
 

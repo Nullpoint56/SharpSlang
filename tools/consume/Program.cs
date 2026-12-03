@@ -6,7 +6,8 @@
 //                   default); Slang's standard modules are found and imported from beside the
 //                   compiler; on win-x64 a signed DXIL container compiles through dxc; with
 //                   CONSUME_BAKE a baked package is written to args[0] for the reader runs, with
-//                   CONSUME_NRI its NRI projection stored in it.
+//                   CONSUME_NRI its NRI projection stored in it; with CONSUME_CODEGEN the C# of a
+//                   shader's constants is generated.
 //   CONSUME_READER  the reader alone: reads args[0], loads no compiler; with CONSUME_NRI the NRI
 //                   projection alone, which reads the stored projection back.
 //   CONSUME_DXC     the dxc package alone: nothing to call; the output is what consume.ps1 checks.
@@ -78,6 +79,32 @@ try
         }
 #endif
     }
+
+#if CONSUME_CODEGEN
+    // The generator asks enum values of Slang and formats with the invariant culture: what a trimmed
+    // or Native AOT build could lose.
+    {
+        const string Shared = """
+            public enum Kind : uint { point = 4294967295 }
+            public struct Light { public float3 position; public Kind kind; };
+            StructuredBuffer<Light> lights;
+            RWStructuredBuffer<float> result;
+            [shader("compute")]
+            [numthreads(8, 1, 1)]
+            void generates() { result[0] = lights[0].position.x; }
+            """;
+        using var session = global.CreateSession(new SessionOptions { Targets = [new TargetOptions()] });
+        using var module = session.LoadModuleFromSource("generates", "generates.slang", Shared);
+        using var entry = module.FindEntryPoint("generates");
+        using var program = session.Link(module, entry);
+        var generator = new ShaderCodeGenerator(new ShaderCodeOptions { Namespace = "Generated" });
+        generator.AddTarget("vulkan", session, 0).AddProgram("Generates", program);
+        var code = generator.Generate().Source;
+        string[] wanted = ["Point = 4294967295u,", "FieldOffset(12)] public Kind Kind;", "public const int X = 8;", "Lights = \"lights\";"];
+        if (wanted.FirstOrDefault(w => !code.Contains(w, StringComparison.Ordinal)) is { } missing) Report("FAIL", "code generation", $"no '{missing}' in the generated C#");
+        else Report("PASS", "code generation", $"{code.Length} characters of C#");
+    }
+#endif
 
     // Slang's standard modules, where Slang looks for them: slang-standard-module-<version>/ beside
     // the library it runs from (AGENTS.md#native-packages). Every one is declared experimental, so

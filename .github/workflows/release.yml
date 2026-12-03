@@ -180,7 +180,8 @@ jobs:
         shell: pwsh
         run: |
           foreach ($proj in 'descs/SharpSlang.Descs.csproj', 'pipeline/SharpSlang.Pipeline.csproj', 'dotnet/SharpSlang.csproj',
-                            'bake/SharpSlang.Pipeline.Bake.csproj', 'pipeline-nri/SharpSlang.Pipeline.NRI.csproj', 'dxc/SharpSlang.Dxc.csproj') {
+                            'bake/SharpSlang.Pipeline.Bake.csproj', 'codegen/SharpSlang.Pipeline.CodeGen.csproj',
+                            'pipeline-nri/SharpSlang.Pipeline.NRI.csproj', 'dxc/SharpSlang.Dxc.csproj') {
             dotnet pack $proj -c Release -o nupkg -p:ContinuousIntegrationBuild=true -warnaserror
             if ($LASTEXITCODE -ne 0) { throw "pack failed for $proj" }
           }
