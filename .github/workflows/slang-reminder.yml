@@ -1,0 +1,36 @@
+name: slang reminder
+
+# Fails when a Slang bump is due (tools/ci/slang-reminder.ps1 says what makes one due;
+# AGENTS.md#branches, the rhythm). GitHub mails a failed scheduled run to whoever last changed this
+# cron line, if their Actions notifications are on. It builds nothing, posts no commit status and
+# gates nothing. Silenced until a day by the repository variable SLANG_REMINDER_SNOOZE_UNTIL
+# (yyyy-MM-dd).
+on:
+  # Weekly, master only. GitHub starts a schedule late (ci.yml's 06:00 UTC run started 8 to 11 hours
+  # late, measured), so the script counts whole days, and turns it off after 60 days without
+  # repository activity.
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slang-reminder
+
+jobs:
+  due:
+    name: no Slang bump is due
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10      # not measured: a checkout of the history and some twenty requests
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0       # the commit that moved the pin
+      - name: slang-reminder.ps1
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNOOZE: ${{ vars.SLANG_REMINDER_SNOOZE_UNTIL }}
+        run: ./tools/ci/slang-reminder.ps1 -SnoozeUntil "$env:SNOOZE"
