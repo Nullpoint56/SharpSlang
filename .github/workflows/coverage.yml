@@ -18,6 +18,7 @@ on:
       - 'descs/**'
       - 'pipeline/**'
       - 'bake/**'
+      - 'codegen/**'
       - 'pipeline-nri/**'
       - 'dxc/**'
       - 'tests/**'

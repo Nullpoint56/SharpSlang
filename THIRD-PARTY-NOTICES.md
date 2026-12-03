@@ -1,6 +1,6 @@
 # Third-party notices
 
-SharpSlang's own source is MIT — see [LICENSE](LICENSE). One of the six packages redistributes
+SharpSlang's own source is MIT — see [LICENSE](LICENSE). One of the seven packages redistributes
 binaries it did not write, and this file says which, under what terms, and where the licence texts
 are. A second one depends on a Microsoft package that carries binaries, and this file says why that
 is a dependency rather than a redistribution.
@@ -12,6 +12,7 @@ is a dependency rather than a redistribution.
 | `SharpSlang.Descs` | nothing. MIT only. |
 | `SharpSlang.Pipeline` | nothing. MIT only. |
 | `SharpSlang.Pipeline.Bake` | nothing. MIT only. |
+| `SharpSlang.Pipeline.CodeGen` | nothing. MIT only. The C# it generates is the shader author's. |
 | `SharpSlang.Pipeline.NRI` | nothing. MIT only. It references the `SharpNRI.Descs` package (MIT) for NRI's descriptor types and redistributes no NRI binary. |
 | **`SharpSlang`** | binaries from the [Slang](https://github.com/shader-slang/slang) project, one set per runtime identifier |
 | `SharpSlang.Dxc` | nothing. MIT only. It depends on Microsoft's `Microsoft.Direct3D.DXC` package and copies `dxcompiler.dll` and `dxil.dll` out of it into the application's output; see below. Opt-in: nothing else depends on it. |

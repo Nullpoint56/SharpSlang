@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    SharpSlang.Pipeline.CodeGen — the C# of what a shader and its host share.
+
+    A build-time library: it reads Slang's own layouts, through SharpSlang's public reflection, for
+    every target a shader is compiled for, and writes one C# file: the structs of constant buffers,
+    push constants and structured buffers with every field at its offset, marked declarations, the
+    enums and constants they use, parameter names, vertex inputs. A struct the targets lay out
+    differently is refused, naming the field, because no one C# struct is right for both.
+
+    It names no graphics API, no engine and no math library but System.Numerics, which a host can
+    replace (ShaderCodeOptions.MapType). What it writes references nothing of SharpSlang, so an
+    application that uses the generated file carries none of it. Parameter names are read through
+    the cooker, so they are the names SharpSlang.Pipeline's lookups answer to.
+
+    SharpSlang's public API only, as the cooker: no InternalsVisibleTo from it, no SharpSlang.Native
+    call, no unsafe code (AGENTS.md#layers).
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SharpSlang.CodeGen</RootNamespace>
+
+    <!-- Trimming and Native AOT: declared, so the analyzers run in every build (AGENTS.md#native-packages) -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>SharpSlang.Pipeline.CodeGen</PackageId>
+    <Version>$(SharpSlangVersion)</Version>
+    <Description>Generates C# from Slang shaders: structs for constant buffers, push constants and structured buffers with Slang's own offsets, enums, constants, parameter names and vertex inputs. Checks every target and refuses a struct they lay out differently. Graphics API neutral; the generated code depends on nothing. Reference it from the build tool or asset pipeline.</Description>
+    <PackageTags>slang;shader;codegen;reflection;constant-buffer;struct-layout</PackageTags>
+  </PropertyGroup>
+
+  <!-- Exact in the nuspec (Directory.Build.targets) -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\bake\SharpSlang.Pipeline.Bake.csproj" />
+  </ItemGroup>
+
+</Project>

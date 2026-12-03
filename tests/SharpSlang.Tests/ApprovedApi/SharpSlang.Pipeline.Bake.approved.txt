@@ -13,6 +13,7 @@ namespace SharpSlang
         public static SharpSlang.Reflection.UserAttribute? FindAttribute(this SharpSlang.SlangType type, string name) { }
         public static SharpSlang.Reflection.FunctionSignature? FindFunction(this SharpSlang.LinkedProgram program, int targetIndex, string name) { }
         public static SharpSlang.Reflection.FunctionSignature? FindFunction(this SharpSlang.LinkedProgram program, int targetIndex, SharpSlang.SlangType type, string name) { }
+        public static ulong GetMatrixStride(this SharpSlang.SlangTypeLayout layout) { }
         public static SharpSlang.Spirv.SpirvEntryPoint GetSpirvEntryPoint(this SharpSlang.LinkedProgram program, int entryPointIndex, int targetIndex) { }
         public static SharpSlang.Reflection.ProgramLayout Reflect(this SharpSlang.LinkedProgram program, int targetIndex) { }
         public static SharpSlang.Reflection.DeclarationNode ReflectDeclarations(this SharpSlang.SlangModule module) { }

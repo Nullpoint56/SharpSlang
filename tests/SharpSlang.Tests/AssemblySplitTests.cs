@@ -142,6 +142,7 @@ public class AssemblySplitTests
     [Theory]
     [InlineData("SharpSlang.Pipeline", new[] { "SharpSlang.Descs" })]
     [InlineData("SharpSlang.Pipeline.Bake", new[] { "SharpSlang", "SharpSlang.Descs", "SharpSlang.Pipeline" })]
+    [InlineData("SharpSlang.Pipeline.CodeGen", new[] { "SharpSlang", "SharpSlang.Descs", "SharpSlang.Pipeline", "SharpSlang.Pipeline.Bake" })]
     [InlineData("SharpSlang.Pipeline.NRI", new[] { "SharpNRI.Descs", "SharpSlang.Descs", "SharpSlang.Pipeline" })]
     public void Each_pipeline_package_references_what_its_slot_allows(string name, string[] allowed)
     {
@@ -158,14 +159,16 @@ public class AssemblySplitTests
         Assert.Equal(allowed.Order(StringComparer.Ordinal), ours);
     }
 
-    [Fact]
-    public void The_cooker_calls_no_native_function_and_no_binding_internal()
+    [Theory]
+    [InlineData("SharpSlang.Pipeline.Bake")]
+    [InlineData("SharpSlang.Pipeline.CodeGen")]
+    public void The_cooker_and_the_generator_call_no_native_function_and_no_binding_internal(string name)
     {
         // The template's <Binding>.<Feature> slot: SharpSlang's public API only (owner,
-        // 2026-11-08). Read from the cooker's IL metadata: no reference to SlangApi (the
+        // 2026-11-08). Read from the assembly's IL metadata: no reference to SlangApi (the
         // P/Invokes), to a COM interface struct or to a reflection handle of the generated layer,
         // and nothing the binding declares non-public.
-        var cooker = Load("SharpSlang.Pipeline.Bake");
+        var cooker = Load(name);
         using var file = File.OpenRead(cooker.Location);
         using var pe = new System.Reflection.PortableExecutable.PEReader(file);
         var md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
@@ -186,10 +189,10 @@ public class AssemblySplitTests
         }
 
         Assert.True(native.Count == 0,
-            "the cooker names the generated layer below the binding's L2:\n" + string.Join("\n", native));
+            name + " names the generated layer below the binding's L2:\n" + string.Join("\n", native));
 
         Assert.DoesNotContain(typeof(SlangGlobalSession).Assembly.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>(),
-            a => a.AssemblyName == "SharpSlang.Pipeline.Bake");
+            a => a.AssemblyName == name);
     }
 
     [Fact]
@@ -216,6 +219,7 @@ public class AssemblySplitTests
     {
         "SharpSlang.Pipeline" => typeof(Reflection.ProgramLayout).Assembly,
         "SharpSlang.Pipeline.Bake" => typeof(Reflection.ReflectionWalker).Assembly,
+        "SharpSlang.Pipeline.CodeGen" => typeof(CodeGen.ShaderCodeGenerator).Assembly,
         "SharpSlang.Pipeline.NRI" => typeof(Pipeline.NRI.NriPipelineProjection).Assembly,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "not a pipeline package"),
     };

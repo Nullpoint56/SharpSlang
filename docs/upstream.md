@@ -52,6 +52,7 @@ payload built from source, which is what a release packs; Slang's own release ar
 | U34 | GLSL: the tessellation stages declare no `layout(vertices = N) out` or input primitive | GLSL output | Slang defect | `0022-glsl-tessellation-layouts.patch` | `TargetValidationTests.The_tessellation_stages_declare_their_glsl_layouts` | patched |  | v2026.21 |
 | U35 | GLSL: a hull shader's per-vertex output is indexed with `uint(gl_InvocationID)` | GLSL output | Slang defect | `0023-glsl-hull-output-invocation-id.patch` | `TargetValidationTests.The_hull_shader_compiles_as_glsl` | patched |  | v2026.21 |
 | U36 | A standard module records its source as a path relative to Slang's build tree, resolved from wherever the module is loaded | modules | Slang defect |  |  | known issue: the stray file is only named among the dependency files, never read: a broken one there leaves the compile unchanged; the fix is in how Slang compiles the standard modules (owner decision: the moderate and large defects patched, the rest known issues) |  | v2026.21 |
+| U37 | `-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding | SPIR-V | Slang defect |  | `TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_invalid_under_dx_layout` | unpatched |  | v2026.21 |
 <!-- patch-registry:end -->
 
 Related upstream items found while checking whether these were known: the layout-query robustness
@@ -1153,3 +1154,34 @@ broken, and listed it among the dependency files in the last two (win-x64, the p
 A dependency list naming a file outside the module folder is the whole effect; a host that hashes
 dependency files, as a staleness check does, reads it. Recorded as a known issue: the fix is in how
 the standard modules are compiled. Filed: no.
+
+## U37 — `-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding
+
+**Observed.** D3D leaves the last row of a constant buffer's matrix unpadded, so the member after a
+`row_major float3x3` starts at byte 44. With `-fvk-use-dx-layout` Slang gives the SPIR-V member that
+offset, while the matrix it declares (three columns, `MatrixStride 16`) ends at byte 48, and
+spirv-val refuses the module: "Structure member 1 at offset 44 overlaps previous member ending at
+offset 47". Slang reports success and no diagnostic.
+
+```hlsl
+// slangc m.slang -target spirv -entry main -stage compute -fvk-use-dx-layout -o m.spv
+// spirv-val --scalar-block-layout --target-env vulkan1.3 m.spv
+struct S { row_major float3x3 a; float b; };
+ConstantBuffer<S> c;
+RWStructuredBuffer<float> o;
+
+[shader("compute")]
+[numthreads(1, 1, 1)]
+void main() { o[0] = c.a[1][1] + c.b; }
+```
+
+**Expected.** A valid module (the matrix as an array of vectors, whose last element is not padded), or
+an error naming the member, as dxc gives for the same source and option ("generated SPIR-V is invalid").
+
+**Measurement.** v2026.21 (and slangc 2026.17 of the Vulkan SDK), SPIRV-Tools v2026.4, fifteen member
+pairs in a constant buffer and in a structured buffer. Refused: a row-major 3x3, 4x3 and 2x2 matrix
+followed by a float, in a constant buffer. Accepted: the same column-major, a 3x4, arrays and nested
+structs whose padding is filled the same way, and everything in a structured buffer. The bytes are
+right all the same: on an NVIDIA GeForce RTX 4070 SUPER a dispatch reading every component read what
+was written, with the validation error reported. A host avoids it by putting such a matrix last, or
+before a member that starts a register. Filed: no.
