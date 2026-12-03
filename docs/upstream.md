@@ -53,6 +53,7 @@ payload built from source, which is what a release packs; Slang's own release ar
 | U35 | GLSL: a hull shader's per-vertex output is indexed with `uint(gl_InvocationID)` | GLSL output | Slang defect | `0023-glsl-hull-output-invocation-id.patch` | `TargetValidationTests.The_hull_shader_compiles_as_glsl` | patched |  | v2026.21 |
 | U36 | A standard module records its source as a path relative to Slang's build tree, resolved from wherever the module is loaded | modules | Slang defect |  |  | known issue: the stray file is only named among the dependency files, never read: a broken one there leaves the compile unchanged; the fix is in how Slang compiles the standard modules (owner decision: the moderate and large defects patched, the rest known issues) |  | v2026.21 |
 | U37 | `-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding | SPIR-V | Slang defect | `0024-dx-layout-matrix-padding.patch` | `TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_valid_under_dx_layout` | patched |  | v2026.21 |
+| U38 | Compiling an entry point that calls another entry point ends the process | SPIR-V | Slang defect |  |  | unpatched | [#13730](https://github.com/shader-slang/slang/issues/13730) | v2026.21 |
 <!-- patch-registry:end -->
 
 Related upstream items found while checking whether these were known: the layout-query robustness
@@ -1187,3 +1188,31 @@ was written, with the validation error reported. A host avoids it by putting suc
 before a member that starts a register.
 
 Patched here (0024): the matrix is emitted as an array of row vectors, every offset unchanged. Filed: no.
+
+## U38 — Compiling an entry point that calls another entry point ends the process
+
+**Observed.** A compute entry point that calls another compute entry point ends the process with an
+access violation in `getEntryPointCode`, and `slangc` the same way; nothing is diagnosed.
+
+```hlsl
+// slangc a.slang -target spirv -entry outerMain -stage compute -o a.spv
+RWStructuredBuffer<int> output;
+
+[shader("compute")]
+[numthreads(1, 1, 1)]
+void innerMain(int id : SV_DispatchThreadID) { output[id] = id; }
+
+[shader("compute")]
+[numthreads(1, 1, 1)]
+void outerMain(int id : SV_DispatchThreadID) { innerMain(id); }
+```
+
+**Expected.** A compiled entry point, as `tests/spirv/nested-entrypoint.slang` expects of the same
+source compiled whole, or a diagnostic naming the call.
+
+**Measurement.** v2026.21 and slangc 2026.17 of the Vulkan SDK, win-x64, with and without this
+repository's patches. `innerMain` alone compiles; `outerMain` ends the process, alone and beside
+`innerMain` in one program, and so it does when `innerMain` takes no parameter. Slang #13730 (open)
+reports the same for an inner entry point that reads a module-scope system value. Found while
+comparing two compilers over Slang's SPIR-V tests. Not guarded by the binding: nothing in reflection
+says that one entry point calls another. Caller's rule: share a plain function. Filed: no.
