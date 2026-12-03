@@ -922,7 +922,8 @@ both ways.
 - **An HLSL target's layouts are DXIL's** and need no dxc (`An_HLSL_targets_layouts_are_DXILs`). Slang
   refuses one target twice in a session, so each of two SPIR-V layouts needs a session of its own.
 - **`-fvk-use-dx-layout` and a row-major matrix** (U37): a member packed into the padding of its last row
-  makes the module invalid. Caller's rule: such a matrix last, or before a member that starts a register.
+  makes the module invalid. Caller's rule with Slang's release: such a matrix last, or before a member
+  that starts a register.
 - **A nested struct or array ends where its last value does**, not at its stride: D3D packs the next
   member there, and C# that reached further would overwrite it. The generator checks every field
   against the next (a struct of a structured buffer is its stride, which an element is from the next).

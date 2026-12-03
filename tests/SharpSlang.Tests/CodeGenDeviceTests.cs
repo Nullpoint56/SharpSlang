@@ -27,7 +27,15 @@ public class CodeGenDeviceTests(ITestOutputHelper output)
 
     private const int Words = 96;
 
-    private const string Shader = """
+    // A float there is in the matrix's padding, which Slang's release makes an invalid module of (U37);
+    // a float4 starts a register.
+    private static readonly bool PacksAfterMatrix = PayloadSkips.Patched("U37") is null;
+
+    private static string Shader => PacksAfterMatrix ? Source.Replace("float4 afterNormal", "float afterNormal", StringComparison.Ordinal).Replace("afterNormal.x", "afterNormal", StringComparison.Ordinal) : Source;
+
+    private static string Host => PacksAfterMatrix ? HostSource.Replace("new Vector4(20, 0, 0, 0)", "20", StringComparison.Ordinal) : HostSource;
+
+    private const string Source = """
         module generated;
 
         public enum Kind : uint { point = 7, spot_light = 4294967295 }
@@ -54,7 +62,7 @@ public class CodeGenDeviceTests(ITestOutputHelper output)
         {
             public row_major float4x4 world;
             public row_major float3x3 normal;
-            public float4 afterNormal;   // a float here would be in the matrix's padding, which spirv-val refuses (U37)
+            public float4 afterNormal;
             public column_major float3x4 bones;
             public float afterBones;
             public float rough[3];
@@ -116,7 +124,7 @@ public class CodeGenDeviceTests(ITestOutputHelper output)
 
     // As a host writes it. Every field that has a neighbour after it is stored after that neighbour,
     // so a store that reaches too far shows.
-    private const string Host = """
+    private const string HostSource = """
         using System.Numerics;
         using System.Runtime.InteropServices;
         using Generated;

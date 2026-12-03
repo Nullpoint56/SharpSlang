@@ -52,7 +52,7 @@ payload built from source, which is what a release packs; Slang's own release ar
 | U34 | GLSL: the tessellation stages declare no `layout(vertices = N) out` or input primitive | GLSL output | Slang defect | `0022-glsl-tessellation-layouts.patch` | `TargetValidationTests.The_tessellation_stages_declare_their_glsl_layouts` | patched |  | v2026.21 |
 | U35 | GLSL: a hull shader's per-vertex output is indexed with `uint(gl_InvocationID)` | GLSL output | Slang defect | `0023-glsl-hull-output-invocation-id.patch` | `TargetValidationTests.The_hull_shader_compiles_as_glsl` | patched |  | v2026.21 |
 | U36 | A standard module records its source as a path relative to Slang's build tree, resolved from wherever the module is loaded | modules | Slang defect |  |  | known issue: the stray file is only named among the dependency files, never read: a broken one there leaves the compile unchanged; the fix is in how Slang compiles the standard modules (owner decision: the moderate and large defects patched, the rest known issues) |  | v2026.21 |
-| U37 | `-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding | SPIR-V | Slang defect |  | `TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_invalid_under_dx_layout` | unpatched |  | v2026.21 |
+| U37 | `-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding | SPIR-V | Slang defect | `0024-dx-layout-matrix-padding.patch` | `TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_valid_under_dx_layout` | patched |  | v2026.21 |
 <!-- patch-registry:end -->
 
 Related upstream items found while checking whether these were known: the layout-query robustness
@@ -1184,4 +1184,6 @@ followed by a float, in a constant buffer. Accepted: the same column-major, a 3x
 structs whose padding is filled the same way, and everything in a structured buffer. The bytes are
 right all the same: on an NVIDIA GeForce RTX 4070 SUPER a dispatch reading every component read what
 was written, with the validation error reported. A host avoids it by putting such a matrix last, or
-before a member that starts a register. Filed: no.
+before a member that starts a register.
+
+Patched here (0024): the matrix is emitted as an array of row vectors, every offset unchanged. Filed: no.
