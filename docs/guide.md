@@ -337,9 +337,9 @@ var (set, range) = nri.Range(Lighting.Parameters.GMaterial)!.Value;    // or how
 **Every target the shader ships on is added**, and one struct has to be right on all of them. Vulkan and
 D3D12 lay structs out differently by default, and `Generate` refuses the first that differs, naming the
 field and both bytes. Compiling SPIR-V with `-fvk-use-dx-layout` makes them agree, and asks
-`VK_EXT_scalar_block_layout` (core in Vulkan 1.2, a feature to enable) of the device. One shape it makes
-invalid on Vulkan: a `row_major` matrix narrower than four columns in a constant buffer, with a smaller
-member right after it. Put such a matrix last, or before a member that starts a register.
+`VK_EXT_scalar_block_layout` (core in Vulkan 1.2, a feature to enable) of the device. With Slang's
+own release instead of the packaged compiler, a `row_major` matrix narrower than four columns in a
+constant buffer has to be last, or before a member that starts a register (U37 in `docs/upstream.md`).
 
 - **What is marked**: `AddModule` generates structs and `static const` integers, bools and floats with the
   attribute `ShaderCodeOptions.MarkerAttribute` names, which the shader declares for itself:
@@ -1075,7 +1075,7 @@ The section column says where the guide covers it.
 | A shader using `sample` interpolation is refused | Since Slang 2026.21 the module declares `SampleRateShading`, so the device must enable `sampleRateShading` (2026.14.1 emitted a module spirv-val rejected). | [Projecting to NRI](#projecting-to-nri) |
 | `ParameterBlocksUseRegisterSpaces` changes nothing | It is byte-for-byte inert on SPIR-V: a `ParameterBlock` takes a space of its own either way. | [Reflecting](#reflecting) |
 | A cook fails a different shader each time with `SLANG_FAIL`, and each passes alone; or ships different bytes with no symptom at all | One global session shared across threads. It sometimes fails as `SLANG_FAIL` on one module instead of crashing, which a per-shader error log blames on the file, and has been measured returning success with different SPIR-V. Give each thread its own global session, or lock. | [Threads](#threads) |
-| `vkCreateShaderModule` reports a structure member overlapping the one before it | The shader was compiled with `-fvk-use-dx-layout` and a member sits in the padding of a `row_major` matrix's last row. Put the matrix last, or before a member that starts a register. | [Generating C#](#generating-c) |
+| `vkCreateShaderModule` reports a structure member overlapping the one before it | The shader was compiled by Slang's own release with `-fvk-use-dx-layout`, and a member sits in the padding of a `row_major` matrix's last row. Put the matrix last, or before a member that starts a register. | [Generating C#](#generating-c) |
 | Uniform offsets differ between the Vulkan and the D3D12 build of one shader | Offsets are per target: std140 over-aligns a struct member and rounds its size up where D3D packing does neither (byte 32 on Vulkan, 24 on D3D, same source). Reflect against the target you run on; a baked layout belongs to its target. | [Targeting D3D12](#targeting-d3d12) |
 | `FindEntryPoint(name)` finds nothing and `EntryPointCount` is 0 | The function has no `[shader("...")]` attribute, so Slang does not know its stage. Use the overload taking a `SlangStage`. | [Compiling](#compiling) |
 | SPIR-V larger than expected, with error E00100 on a session's first compile and nothing after | `slang-glslang` (where `spirv-opt` lives) is missing beside the compiler, so the module is not optimised. `RequireSpirvOptimizer` (on by default) refuses at session creation instead. | [Diagnostics](#diagnostics) |

@@ -823,6 +823,7 @@ defect, it stays while Slang's release payload is supported.
 
 - **A function without `[shader(...)]` is invisible to `FindEntryPoint(name)`**; the overload taking
   a `SlangStage` reaches it.
+- **An entry point that calls another entry point ends the process** (U38). Caller's rule: share a plain function.
 - **Link-time options**: `linkWithOptions` accepts every option and ignores many (U16). Handled:
   `LinkTimeOptions` types the ones that take effect (`Optimization`, `FloatingPointMode`); the rest
   go through `RawEntries`, and a raw entry and its typed form emit the same bytes.
@@ -922,7 +923,8 @@ both ways.
 - **An HLSL target's layouts are DXIL's** and need no dxc (`An_HLSL_targets_layouts_are_DXILs`). Slang
   refuses one target twice in a session, so each of two SPIR-V layouts needs a session of its own.
 - **`-fvk-use-dx-layout` and a row-major matrix** (U37): a member packed into the padding of its last row
-  makes the module invalid. Caller's rule: such a matrix last, or before a member that starts a register.
+  makes the module invalid. Caller's rule with Slang's release: such a matrix last, or before a member
+  that starts a register.
 - **A nested struct or array ends where its last value does**, not at its stride: D3D packs the next
   member there, and C# that reached further would overwrite it. The generator checks every field
   against the next (a struct of a structured buffer is its stride, which an element is from the next).
