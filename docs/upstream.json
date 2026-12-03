@@ -412,12 +412,12 @@
       "title": "Compiling an entry point that calls another entry point ends the process",
       "area": "SPIR-V",
       "kind": "Slang defect",
-      "patch": null,
-      "test": null,
-      "state": "unpatched",
+      "patch": "0025-called-entry-point.patch",
+      "test": "ProberTests.An_entry_point_that_calls_another_compiles",
+      "state": "patched",
       "verified": "v2026.21",
       "upstream": [
-        "#13730"
+        "#12392"
       ]
     }
   ]

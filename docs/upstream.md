@@ -53,7 +53,7 @@ payload built from source, which is what a release packs; Slang's own release ar
 | U35 | GLSL: a hull shader's per-vertex output is indexed with `uint(gl_InvocationID)` | GLSL output | Slang defect | `0023-glsl-hull-output-invocation-id.patch` | `TargetValidationTests.The_hull_shader_compiles_as_glsl` | patched |  | v2026.21 |
 | U36 | A standard module records its source as a path relative to Slang's build tree, resolved from wherever the module is loaded | modules | Slang defect |  |  | known issue: the stray file is only named among the dependency files, never read: a broken one there leaves the compile unchanged; the fix is in how Slang compiles the standard modules (owner decision: the moderate and large defects patched, the rest known issues) |  | v2026.21 |
 | U37 | `-fvk-use-dx-layout` emits an invalid module for a row-major matrix with a member packed into its last row's padding | SPIR-V | Slang defect | `0024-dx-layout-matrix-padding.patch` | `TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_valid_under_dx_layout` | patched |  | v2026.21 |
-| U38 | Compiling an entry point that calls another entry point ends the process | SPIR-V | Slang defect |  |  | unpatched | [#13730](https://github.com/shader-slang/slang/issues/13730) | v2026.21 |
+| U38 | Compiling an entry point that calls another entry point ends the process | SPIR-V | Slang defect | `0025-called-entry-point.patch` | `ProberTests.An_entry_point_that_calls_another_compiles` | patched | [#12392](https://github.com/shader-slang/slang/issues/12392) | v2026.21 |
 <!-- patch-registry:end -->
 
 Related upstream items found while checking whether these were known: the layout-query robustness
@@ -1210,11 +1210,16 @@ void outerMain(int id : SV_DispatchThreadID) { innerMain(id); }
 **Expected.** A compiled entry point, as `tests/spirv/nested-entrypoint.slang` expects of the same
 source compiled whole, or a diagnostic naming the call.
 
-**Measurement.** v2026.21 and slangc 2026.17 of the Vulkan SDK, win-x64, with and without this
-repository's patches. `innerMain` alone compiles; `outerMain` ends the process, alone and beside
-`innerMain` in one program, and so it does when `innerMain` takes no parameter. With `slangc` the
-HLSL, GLSL, WGSL and Metal targets compile; through the API, HLSL ended the process too when both entry
-points were in the program. Slang #13730 (open)
-reports the same for an inner entry point that reads a module-scope system value. Found while
-comparing two compilers over Slang's SPIR-V tests. Not guarded by the binding: nothing in reflection
-says that one entry point calls another. Caller's rule: share a plain function. Filed: no.
+**Measurement.** v2026.21, win-x64 and linux-x64 (WSL), and slangc 2026.17 of the Vulkan SDK. Through the
+API, with both entry points in the program and the caller's code asked for, the process ends for SPIR-V
+and for HLSL when the callee takes a system value or a uniform parameter; with none it compiles. With
+`slangc -entry outerMain` SPIR-V ends the process with and without a parameter, and HLSL, GLSL, WGSL and
+Metal compile. Two faults: for SPIR-V the callee's `[numthreads]` becomes an execution mode on a function
+that is no entry point, which spirv-val refuses and spirv-opt reads a null out of; on the other paths
+`translateEntryPointInParamToBorrow` asks the callee's parameter for a layout it does not have. Slang
+#12392 (open) is this defect, with a fix proposed in #12721; #13730, a callee that reads a module-scope
+system value, is another. Found while comparing two compilers over Slang's SPIR-V tests.
+
+Patched here (0025): a function the compile did not select as an entry point loses, at link time, what
+makes it one.
+Filed: no.

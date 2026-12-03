@@ -1,0 +1,282 @@
+Compile an entry point that calls another entry point.
+
+An entry point that the selected one calls is linked in as its callee with the decorations of its
+attributes, and with an IREntryPointDecoration where it was requested of its module too. Only the
+selected entry points are laid out and emitted as entry points, so the callee is processed as one
+without being one. For SPIR-V its `[numthreads]` becomes an OpExecutionMode on a function that is no
+OpEntryPoint, a module spirv-val refuses ("OpExecutionMode Entry Point is not the Entry Point operand
+of an OpEntryPoint") and spirv-opt reads a null out of; on the other paths
+translateEntryPointInParamToBorrow asks a parameter for a layout it does not have, a null dereference
+in a release build. The process ends either way. This is Slang issue #12392.
+
+This removes those decorations, at the end of linkIR (source/slang/slang-ir-link.cpp), from every
+function the compile did not select, which makes the callee the ordinary function it is called as. A
+compile that selects no entry point is unchanged. A regression test is added as
+tools/slang-unit-test/unit-test-called-entry-point.cpp, which compiles the caller beside its callee
+and as the only entry point requested. tests/bugs/13074/13074-static-resource-entry-point-patch-constant.slang
+runs for SPIR-V, which compiles its two entry points together: where HLSL compiles one alone, the other
+is an ordinary function and is refused as one.
+
+Measured on v2026.21, win-x64 and linux-x64: for SPIR-V and for HLSL, from the API, the process ends;
+`slangc -entry outer -target spirv` the same.
+diff --git a/source/slang/slang-ir-link.cpp b/source/slang/slang-ir-link.cpp
+index 66dba5a10..22ff26abf 100644
+--- a/source/slang/slang-ir-link.cpp
++++ b/source/slang/slang-ir-link.cpp
+@@ -2204,6 +2204,59 @@ void cloneUsedWitnessTableEntries(IRSpecContext* context)
+     }
+ }
+ 
++// Make every entry point that this compile did not select an ordinary function.
++//
++// An entry point that another one calls is linked in as its callee. It has no layout, since only
++// the selected entry points are laid out, and it is not emitted as an entry point, so neither the
++// passes that process entry points nor the execution modes that an entry point declares may apply
++// to it. Lowering decorates the entry points that were requested of the module and the attributes
++// of every function, so a callee can have the latter without the former.
++static void demoteUnselectedEntryPoints(IRModule* module, List<IRFunc*> const& selected)
++{
++    // A compile that selects no entry point emits a library, whose functions stay as declared.
++    if (selected.getCount() == 0)
++        return;
++
++    for (auto globalInst : module->getGlobalInsts())
++    {
++        auto func = as<IRFunc>(globalInst);
++        if (!func || selected.contains(func))
++            continue;
++
++        List<IRInst*> toRemove;
++        for (auto decor : func->getDecorations())
++        {
++            switch (decor->getOp())
++            {
++            case kIROp_EntryPointDecoration:
++            case kIROp_NumThreadsDecoration:
++            case kIROp_WaveSizeDecoration:
++            case kIROp_DerivativeGroupQuadDecoration:
++            case kIROp_DerivativeGroupLinearDecoration:
++            case kIROp_MaximallyReconvergesDecoration:
++            case kIROp_QuadDerivativesDecoration:
++            case kIROp_RequireFullQuadsDecoration:
++            case kIROp_Shader64BitIndexingDecoration:
++            case kIROp_EarlyDepthStencilDecoration:
++            case kIROp_PostDepthCoverageDecoration:
++            case kIROp_InstanceDecoration:
++            case kIROp_MaxVertexCountDecoration:
++            case kIROp_DomainDecoration:
++            case kIROp_PartitioningDecoration:
++            case kIROp_OutputTopologyDecoration:
++            case kIROp_MaxTessFactorDecoration:
++            case kIROp_OutputControlPointsDecoration:
++                toRemove.add(decor);
++                break;
++            default:
++                break;
++            }
++        }
++        for (auto decor : toRemove)
++            decor->removeAndDeallocate();
++    }
++}
++
+ LinkedIR linkIR(CodeGenContext* codeGenContext)
+ {
+     SLANG_PROFILE;
+@@ -2508,6 +2561,8 @@ LinkedIR linkIR(CodeGenContext* codeGenContext)
+     // having to add the overhead of lazy initialization a la
+     // function-`static` variables).
+ 
++    demoteUnselectedEntryPoints(state->irModule, irEntryPoints);
++
+     // Now that we've cloned the entry point and everything
+     // it refers to, we can package up the data we return
+     // to the caller.
+diff --git a/tests/bugs/13074/13074-static-resource-entry-point-patch-constant.slang b/tests/bugs/13074/13074-static-resource-entry-point-patch-constant.slang
+index 1c0c000ec..4d1fdfedc 100644
+--- a/tests/bugs/13074/13074-static-resource-entry-point-patch-constant.slang
++++ b/tests/bugs/13074/13074-static-resource-entry-point-patch-constant.slang
+@@ -1,9 +1,12 @@
+-//DIAGNOSTIC_TEST:SIMPLE(diag=CHECK): -target hlsl -entry hullMain -stage hull -entry constants -stage hull -O0 -validate-ir
++//DIAGNOSTIC_TEST:SIMPLE(diag=CHECK): -target spirv -entry hullMain -stage hull -entry constants -stage hull -O0 -validate-ir
+ 
+ // `constants` is both an entry point and the patch-constant function for `hullMain`.
+ // Resource-global legalization can create and initialize a local for its normal entry-point
+ // invocation. `IRPatchConstantFuncDecoration` causes an additional invocation without an `IRCall`
+ // argument list that the pass can extend.
++//
++// SPIR-V compiles the two entry points together. HLSL compiles each alone, and in the compile that
++// selects `hullMain`, `constants` is an ordinary patch-constant function.
+ 
+ Texture2D<float4> texture;
+ static Texture2D<float4> cachedTexture = texture;
+diff --git a/tools/slang-unit-test/unit-test-called-entry-point.cpp b/tools/slang-unit-test/unit-test-called-entry-point.cpp
+new file mode 100644
+index 000000000..020d0af24
+--- /dev/null
++++ b/tools/slang-unit-test/unit-test-called-entry-point.cpp
+@@ -0,0 +1,164 @@
++// unit-test-called-entry-point.cpp
++
++#include "slang-com-ptr.h"
++#include "slang.h"
++#include "unit-test/slang-unit-test.h"
++
++#include <stdint.h>
++
++using namespace Slang;
++
++// An entry point that calls another entry point compiles on its own: the callee is an ordinary
++// function there, with no layout of its own and no execution mode.
++
++static ComPtr<slang::IBlob> compileOuter(SlangCompileTarget target, const char* source)
++{
++    ComPtr<slang::IBlob> code;
++
++    ComPtr<slang::IGlobalSession> globalSession;
++    if (slang_createGlobalSession(SLANG_API_VERSION, globalSession.writeRef()) != SLANG_OK)
++        return code;
++
++    slang::TargetDesc targetDesc = {};
++    targetDesc.format = target;
++    targetDesc.profile =
++        globalSession->findProfile(target == SLANG_SPIRV ? "spirv_1_5" : "sm_6_5");
++
++    slang::SessionDesc sessionDesc = {};
++    sessionDesc.targetCount = 1;
++    sessionDesc.targets = &targetDesc;
++
++    ComPtr<slang::ISession> session;
++    if (SLANG_FAILED(globalSession->createSession(sessionDesc, session.writeRef())))
++        return code;
++
++    ComPtr<slang::IBlob> diagnostics;
++    auto module = session->loadModuleFromSourceString(
++        "calledEntryPoint",
++        "calledEntryPoint.slang",
++        source,
++        diagnostics.writeRef());
++    if (!module)
++        return code;
++
++    ComPtr<slang::IEntryPoint> inner;
++    ComPtr<slang::IEntryPoint> outer;
++    if (SLANG_FAILED(module->findEntryPointByName("inner", inner.writeRef())) ||
++        SLANG_FAILED(module->findEntryPointByName("outer", outer.writeRef())))
++        return code;
++
++    slang::IComponentType* components[] = {module, inner, outer};
++    ComPtr<slang::IComponentType> program;
++    if (SLANG_FAILED(session->createCompositeComponentType(
++            components,
++            3,
++            program.writeRef(),
++            diagnostics.writeRef())))
++        return code;
++
++    ComPtr<slang::IComponentType> linked;
++    if (SLANG_FAILED(program->link(linked.writeRef(), diagnostics.writeRef())))
++        return code;
++
++    linked->getEntryPointCode(1, 0, code.writeRef(), diagnostics.writeRef());
++    return code;
++}
++
++// Compile `outer` as the only entry point requested, so that `inner` is not lowered as one.
++static bool compileOuterAlone(SlangCompileTarget target, const char* source)
++{
++    ComPtr<slang::IGlobalSession> globalSession;
++    if (slang_createGlobalSession(SLANG_API_VERSION, globalSession.writeRef()) != SLANG_OK)
++        return false;
++
++    ComPtr<slang::ICompileRequest> request;
++    SLANG_ALLOW_DEPRECATED_BEGIN
++    auto result = globalSession->createCompileRequest(request.writeRef());
++    SLANG_ALLOW_DEPRECATED_END
++    if (SLANG_FAILED(result))
++        return false;
++
++    auto targetIndex = request->addCodeGenTarget(target);
++    request->setTargetProfile(
++        targetIndex,
++        globalSession->findProfile(target == SLANG_SPIRV ? "spirv_1_5" : "sm_6_5"));
++    auto translationUnit = request->addTranslationUnit(SLANG_SOURCE_LANGUAGE_SLANG, "alone");
++    request->addTranslationUnitSourceString(translationUnit, "alone.slang", source);
++    auto entryPoint = request->addEntryPoint(translationUnit, "outer", SLANG_STAGE_COMPUTE);
++    if (SLANG_FAILED(request->compile()))
++        return false;
++
++    ComPtr<slang::IBlob> code;
++    return SLANG_SUCCEEDED(request->getEntryPointCodeBlob(entryPoint, targetIndex, code.writeRef()));
++}
++
++SLANG_UNIT_TEST(calledEntryPoint)
++{
++    const char* systemValue = R"(
++        RWStructuredBuffer<int> output;
++
++        [shader("compute")]
++        [numthreads(4, 1, 1)]
++        void inner(int id : SV_DispatchThreadID) { output[id] = id; }
++
++        [shader("compute")]
++        [numthreads(2, 1, 1)]
++        void outer(int id : SV_DispatchThreadID) { inner(id); }
++        )";
++    const char* noParameter = R"(
++        RWStructuredBuffer<int> output;
++
++        [shader("compute")]
++        [numthreads(4, 1, 1)]
++        void inner() { output[0] = 1; }
++
++        [shader("compute")]
++        [numthreads(2, 1, 1)]
++        void outer() { inner(); }
++        )";
++    const char* uniformParameter = R"(
++        [shader("compute")]
++        [numthreads(4, 1, 1)]
++        void inner(uniform uint n, uniform RWStructuredBuffer<uint> output) { output[n] = n; }
++
++        [shader("compute")]
++        [numthreads(2, 1, 1)]
++        void outer(uniform uint n, uniform RWStructuredBuffer<uint> output) { inner(n, output); }
++        )";
++
++    const char* sources[] = {systemValue, noParameter, uniformParameter};
++    for (auto source : sources)
++    {
++        SLANG_CHECK(compileOuter(SLANG_HLSL, source) != nullptr);
++        SLANG_CHECK(compileOuterAlone(SLANG_HLSL, source));
++        SLANG_CHECK(compileOuterAlone(SLANG_SPIRV, source));
++
++        auto spirv = compileOuter(SLANG_SPIRV, source);
++        SLANG_CHECK_ABORT(spirv != nullptr);
++
++        // One entry point, and one execution mode: the caller's.
++        const uint32_t kOpEntryPoint = 15;
++        const uint32_t kOpExecutionMode = 16;
++        const uint32_t kLocalSize = 17;
++        int entryPointCount = 0;
++        int localSizeCount = 0;
++        auto words = (const uint32_t*)spirv->getBufferPointer();
++        auto wordCount = spirv->getBufferSize() / sizeof(uint32_t);
++        for (size_t i = 5; i < wordCount;)
++        {
++            auto length = words[i] >> 16;
++            SLANG_CHECK_ABORT(length != 0);
++            auto op = words[i] & 0xffff;
++            if (op == kOpEntryPoint)
++                entryPointCount++;
++            if (op == kOpExecutionMode && words[i + 2] == kLocalSize)
++            {
++                localSizeCount++;
++                SLANG_CHECK(words[i + 3] == 2);
++            }
++            i += length;
++        }
++        SLANG_CHECK(entryPointCount == 1);
++        SLANG_CHECK(localSizeCount == 1);
++    }
++}
