@@ -1419,15 +1419,16 @@ public static class ReflectionWalker
                     var mode = tl.MatrixLayoutMode;
                     var rows = (int)(type?.RowCount ?? 0);
                     var columns = (int)(type?.ColumnCount ?? 0);
+                    var element = ElementScalar(type);
 
                     return new MatrixLayout
                     {
                         Kind = LayoutKind.Matrix, Name = name, Sizes = sizes, Alignment = alignment,
-                        ElementType = ElementScalar(type),
+                        ElementType = element,
                         RowCount = rows,
                         ColumnCount = columns,
                         Mode = mode,
-                        Stride = MatrixStride(sizes, mode, rows, columns),
+                        Stride = MatrixStride(sizes, mode, element, rows, columns),
                     };
                 }
 
@@ -1652,13 +1653,16 @@ public static class ReflectionWalker
     /// <remarks>
     /// Derived, because Slang will not say: <c>GetStride</c> on a matrix returns the whole matrix's
     /// footprint and <c>GetElementStride</c> returns 0. Measured against the module's
-    /// <c>MatrixStride</c> decoration for 4x4, 3x3, 2x4 and 4x2 under both layout modes — always
-    /// the total divided by the number of entries along the major axis, and always 16 in practice
-    /// for a float matrix in a constant buffer.
+    /// <c>MatrixStride</c> decoration for 4x4, 3x3, 2x4 and 4x2 under both layout modes, where every
+    /// row (or column) is padded alike and the stride is the total divided by them. D3D's constant
+    /// buffers start each on a 16-byte register and leave the last one unpadded (a float3x3 is 44
+    /// bytes), where that division gives 14; a tight matrix is told apart first, because it is the
+    /// one shape both readings could fit (MatrixStrideTests).
     /// </remarks>
     private static ulong MatrixStride(
         IReadOnlyList<CategorySize> sizes,
         SlangMatrixLayoutMode mode,
+        SlangScalarType element,
         int rows,
         int columns)
     {
@@ -1666,10 +1670,25 @@ public static class ReflectionWalker
             .FirstOrDefault(s => s.Category == SlangParameterCategory.SLANG_PARAMETER_CATEGORY_UNIFORM)
             .Size;
 
-        var major = mode == SlangMatrixLayoutMode.SLANG_MATRIX_LAYOUT_COLUMN_MAJOR ? columns : rows;
-        return major <= 0 ? 0 : total / (ulong)major;
+        var (major, minor) = mode == SlangMatrixLayoutMode.SLANG_MATRIX_LAYOUT_COLUMN_MAJOR ? (columns, rows) : (rows, columns);
+        if (major <= 0) return 0;
+
+        var tight = (ulong)minor * ScalarSize(element);
+        var register = (tight + 15) / 16 * 16;
+        return total == (ulong)major * tight ? tight
+            : total == ((ulong)(major - 1) * register) + tight ? register
+            : total / (ulong)major;
     }
 
+    private static ulong ScalarSize(SlangScalarType type) => type switch
+    {
+        SlangScalarType.SLANG_SCALAR_TYPE_FLOAT64 or SlangScalarType.SLANG_SCALAR_TYPE_INT64
+            or SlangScalarType.SLANG_SCALAR_TYPE_UINT64 => 8,
+        SlangScalarType.SLANG_SCALAR_TYPE_FLOAT16 or SlangScalarType.SLANG_SCALAR_TYPE_INT16
+            or SlangScalarType.SLANG_SCALAR_TYPE_UINT16 => 2,
+        SlangScalarType.SLANG_SCALAR_TYPE_INT8 or SlangScalarType.SLANG_SCALAR_TYPE_UINT8 => 1,
+        _ => 4,
+    };
     private static SlangScalarType ElementScalar(SlangType? type)
     {
         if (type is null) return SlangScalarType.SLANG_SCALAR_TYPE_NONE;
