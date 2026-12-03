@@ -1212,7 +1212,9 @@ source compiled whole, or a diagnostic naming the call.
 
 **Measurement.** v2026.21 and slangc 2026.17 of the Vulkan SDK, win-x64, with and without this
 repository's patches. `innerMain` alone compiles; `outerMain` ends the process, alone and beside
-`innerMain` in one program, and so it does when `innerMain` takes no parameter. Slang #13730 (open)
+`innerMain` in one program, and so it does when `innerMain` takes no parameter. With `slangc` the
+HLSL, GLSL, WGSL and Metal targets compile; through the API, HLSL ended the process too when both entry
+points were in the program. Slang #13730 (open)
 reports the same for an inner entry point that reads a module-scope system value. Found while
 comparing two compilers over Slang's SPIR-V tests. Not guarded by the binding: nothing in reflection
 says that one entry point calls another. Caller's rule: share a plain function. Filed: no.
