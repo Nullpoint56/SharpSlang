@@ -113,7 +113,8 @@ public class NriPackageTests(ITestOutputHelper output)
     public void A_section_written_against_other_nri_descs_is_refused_with_rebake()
     {
         // The section stores NRI's enum values and struct fields as SharpNRI.Descs numbers them,
-        // so a section from another NriHeaders.Version is refused, never misread.
+        // so a section from another NriHeaders.Version, or from descs that number an enum otherwise
+        // under the same version, is refused, never misread.
         var c = ShaderCorpus.Case("compute-fixed");
         var package = Package(NriProjectionTests.Reflect(c.Source, [.. c.EntryPoints])).WithNriProjection(Capped);
         var data = package.Section(NriPackage.SectionName)!.Data;
@@ -127,6 +128,14 @@ public class NriPackageTests(ITestOutputHelper output)
         var e = Assert.Throws<InvalidDataException>(() => ThroughBytes(tampered).ReadNriProjection());
         Assert.Contains("Rebake", e.Message, StringComparison.Ordinal);
         Assert.Contains($"NRI {NriHeaders.Version}'s", e.Message, StringComparison.Ordinal);
+
+        // Then the fingerprint of the enums' names and numbers.
+        var renumbered = (byte[])data.Clone();
+        renumbered[8] ^= 1;
+        tampered = package.WithSection(new ShaderPackageSection(NriPackage.SectionName, renumbered));
+        e = Assert.Throws<InvalidDataException>(() => ThroughBytes(tampered).ReadNriProjection());
+        Assert.Contains("Rebake", e.Message, StringComparison.Ordinal);
+        Assert.Contains("enum values", e.Message, StringComparison.Ordinal);
     }
 
     [NativeFact]

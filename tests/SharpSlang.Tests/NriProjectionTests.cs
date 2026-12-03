@@ -505,8 +505,15 @@ public class NriProjectionTests
     /// are unchanged, six lines further down. What moved is that every stage mask is now also
     /// intersected with the stages the device supports (GetSupportedShaderStageFlags), which drops
     /// only stages the device cannot run; the projection sets explicit stages and is unaffected.
+    ///
+    /// On next, re-read for NRI main 9880826b (SharpNRI 192.0.0-next.3) against v192: PipelineLayoutVK,
+    /// PipelineLayoutD3D12, PipelineLayoutVal and the descriptor sets and pools are unchanged, and
+    /// NRIDescs.h renumbers no enum. Main keeps NRI_VERSION at 192, so the package is pinned as well.
     /// </remarks>
     private const int MeasuredNriVersion = 192;
+
+    /// <summary>The SharpNRI.Descs whose NRI commit the rules were last read in.</summary>
+    private const string MeasuredDescs = "192.0.0-next.3";
 
     [Fact]
     public void The_descs_package_was_generated_from_the_nri_revision_the_projection_was_measured_against()
@@ -539,6 +546,13 @@ public class NriProjectionTests
                 $"accumulation and the binding-offset addition in the new revision, re-run " +
                 $"NriDeviceTests, and update MeasuredNriVersion.");
         }
+
+        var descs = typeof(NriPipelineLayoutDesc).Assembly
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        Assert.True(descs.Split('+')[0] == MeasuredDescs,
+            $"SharpNRI.Descs is {descs}; the projection's rules were last read in the NRI commit of " +
+            $"{MeasuredDescs}. NRI's main changes under one version: diff its PipelineLayoutVK.hpp and " +
+            $"NRIDescs.h between the two commits, and update MeasuredDescs.");
     }
     [Fact]
     public void The_pipeline_package_does_not_reference_the_nri_package()

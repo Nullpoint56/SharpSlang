@@ -329,7 +329,7 @@ NriPipelineProjection nri = package.ReadNriProjection()   // null when the cooke
 What is stored is the projection's result, so the options are the cooker's and the game needs
 none. Reading it once per shader builds the same descs `ToNri` would, and every lookup on the result
 afterwards allocates nothing. A package projected against another `SharpNRI.Descs` (another
-`NriHeaders.Version`) is refused with `InvalidDataException` saying to rebake: NRI's values are
+`NriHeaders.Version`, or other values for the NRI enums stored) is refused with `InvalidDataException` saying to rebake: NRI's values are
 stored as that version numbers them.
 
 What NRI's API is indexed by, and the desc cannot carry, is on the projection beside it:

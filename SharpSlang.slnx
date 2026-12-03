@@ -35,6 +35,7 @@
     <File Path="tools/check.ps1" />
     <File Path="tools/fetch-native.ps1" />
     <File Path="tools/generate-native.ps1" />
+    <File Path="tools/pack-local.ps1" />
     <File Path="tools/generate-native-docs.ps1" />
     <File Path="tools/generate-native-docs.cs" />
     <File Path="tools/.editorconfig" />

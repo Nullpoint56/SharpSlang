@@ -60,6 +60,17 @@ Two long-lived branches:
 - **`next` carries the SharpNRI side only.** Slang moves on `master` and reaches `next` by merging
   `master` forward, so only `SharpSlang.Pipeline.NRI` differs. Slang's `master` is not tracked: a fix
   needed before its tag is a patch on the pinned one (Patches).
+- **State of `next`**: SharpNRI 192.0.0-next.3 (NRI main 9880826b); no source differs from `master`
+  for it but the stamp of a stored projection (NRI projection).
+- **The local feed** is the folder SharpNRI's `tools/pack-local.ps1` fills on the owner's machine
+  (`$env:SHARPNRI_LOCAL_FEED`, or `nuget-local` in the user's profile), added by
+  `Directory.Build.props`; win-x64 only, so `next` is verified on Windows there and has no CI.
+  `tools/pack-local.ps1` tests and packs `SharpSlang.Pipeline.NRI` as `<major>.0.0-next.N` into it;
+  the other packages come from nuget.org. Nothing on `next` is published.
+- **Moving `next`'s SharpNRI**: set both pins, diff NRI's `Source/VK/PipelineLayoutVK.hpp`,
+  `Source/D3D12/PipelineLayoutD3D12.hpp` and `Include/NRIDescs.h` between the two NRI commits (NRI's
+  main changes under one `NRI_VERSION`), re-read the rules `NriProjectionTests` names if one moved,
+  update its `MeasuredDescs`, run the suite on Windows, pack.
 - **When the Slang pin moves**: to the newest tag about monthly, left a week first because follow-up
   tags come within days; earlier for a fix or feature a consumer needs, a fix that drops patches, or
   a miscompile. Slang's numbers are not semantic versions: from v2026.9 to v2026.23.1, 9 of 16 patch
@@ -912,7 +923,8 @@ both ways.
 
 - **Projected at bake time**: `package.WithNriProjection(options)` stores the projection as a section,
   read back and compared before it is returned; `ReadNriProjection()` rebuilds the same records at
-  load. It records `NriHeaders.Version` and refuses another ("Rebake"). `NriPackageTests` compares
+  load. It records `NriHeaders.Version` and a fingerprint of the NRI enums whose
+  values it stores, and refuses another of either ("Rebake"): NRI's main renumbers enums under one version. `NriPackageTests` compares
   it field by field with a fresh `ToNri` on every corpus shader, SPIR-V and DXIL.
 - Rules read from NRI's Vulkan backend (`PipelineLayoutVK.hpp`); `NriProjectionTests` pins the NRI
   version. On an NRI major bump, re-read them.

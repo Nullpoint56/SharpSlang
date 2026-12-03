@@ -8,8 +8,9 @@
 // (AllocationTests).
 //
 //   section  "SharpSlang.Pipeline.NRI/projection"
-//   format   uint32                         this section's layout, 1
+//   format   uint32                         this section's layout, 2
 //   nri      int32                          NriHeaders.Version the values were written against
+//   values   uint64                         fingerprint of the NRI enums the values are of
 //   layout   rootRegisterSpace u32, shaderStages u64, flags u64
 //            rootConstants  u32 n + [ registerIndex u32, size u32, shaderStages u64 ] * n
 //            rootDescriptors u32 n + [ registerIndex u32, descriptorType u64, shaderStages u64 ] * n
@@ -24,8 +25,10 @@
 //   stages   u32 n + [ name, stage u64, threadGroup (bool + x, y, z u64)? ] * n
 //
 // `?` is a presence byte before the value. Every enum is written as its value widened to 64 bits,
-// so the layout does not move with an enum's underlying type; the NRI version decides what the
-// values mean, and a section written against another one is refused, never reinterpreted.
+// so the layout does not move with an enum's underlying type; the NRI version and the enums' names
+// and numbers decide what the values mean, and a section written against others is refused, never
+// reinterpreted. Both, because NRI's main renumbers an enum without moving its version (StageBits
+// and AccessBits under 190), so the version alone does not tell two SharpNRI.Descs apart.
 
 using System.Text;
 using SharpNRI;
@@ -42,7 +45,10 @@ public static class NriPackage
     /// <summary>The package section the projection is stored under.</summary>
     public const string SectionName = "SharpSlang.Pipeline.NRI/projection";
 
-    private const uint SectionFormat = 1;
+    private const uint SectionFormat = 2;
+
+    /// <summary>The names and numbers of every NRI enum the section stores a value of, hashed.</summary>
+    private static readonly ulong ValuesFingerprint = Fingerprint();
 
     /// <summary>
     /// This package with its layout projected onto NRI and stored as a section: what the cooker
@@ -83,7 +89,8 @@ public static class NriPackage
     /// <remarks>Once per shader, at load; the result's lookups allocate nothing.</remarks>
     /// <exception cref="InvalidDataException">
     /// The section is truncated or corrupt, of another section format, or was written against
-    /// another <c>SharpNRI.Descs</c> (<see cref="NriHeaders.Version"/>): rebake.
+    /// another <c>SharpNRI.Descs</c> (<see cref="NriHeaders.Version"/>, or other values for the NRI
+    /// enums it stores): rebake.
     /// </exception>
     public static NriPipelineProjection? ReadNriProjection(this ShaderPackage package)
     {
@@ -114,6 +121,7 @@ public static class NriPackage
         {
             w.Write(SectionFormat);
             w.Write(NriHeaders.Version);
+            w.Write(ValuesFingerprint);
 
             var layout = p.Layout;
             w.Write(layout.RootRegisterSpace);
@@ -242,6 +250,28 @@ public static class NriPackage
         if (value is { } v) w.Write(v);
     }
 
+    // ---------------------------------------------------------------- the stamp
+
+    private static ulong Fingerprint()
+    {
+        var hash = 14695981039346656037UL;   // FNV-1a, 64 bits: stable across processes, unlike GetHashCode
+        Add<StageBits>(ref hash);
+        Add<PipelineLayoutBits>(ref hash);
+        Add<DescriptorType>(ref hash);
+        Add<DescriptorRangeBits>(ref hash);
+        Add<Format>(ref hash);
+        return hash;
+
+        static void Add<T>(ref ulong hash) where T : struct, Enum
+        {
+            foreach (var name in Enum.GetNames<T>().Order(StringComparer.Ordinal))
+            {
+                var value = Enum.Parse<T>(name).ToString("X");
+                foreach (var c in $"{typeof(T).Name}.{name}={value};") hash = (hash ^ c) * 1099511628211UL;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- reading
 
     private static NriPipelineProjection Read(byte[] data)
@@ -259,6 +289,13 @@ public static class NriPackage
             throw new InvalidDataException(
                 $"the stored NRI projection was written against NRI headers {nri}, and this " +
                 $"SharpSlang.Pipeline.NRI reads NRI {NriHeaders.Version}'s values. Rebake.");
+        }
+
+        if (r.ReadUInt64() != ValuesFingerprint)
+        {
+            throw new InvalidDataException(
+                $"the stored NRI projection was written against other NRI enum values than this " +
+                $"SharpSlang.Pipeline.NRI reads, both from NRI headers {nri}. Rebake.");
         }
 
         var rootRegisterSpace = r.ReadUInt32();

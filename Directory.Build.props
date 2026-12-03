@@ -111,8 +111,16 @@
       Bumping it is: change these lines, restore, run the tests, and re-read the rules
       NriProjectionTests names if the NRI major moved.
     -->
-    <SharpNriPackageVersion>192.0.0-beta.2</SharpNriPackageVersion>
-    <SharpNriDescsPackageVersion>192.0.0-beta.2</SharpNriDescsPackageVersion>
+    <SharpNriPackageVersion>192.0.0-next.3</SharpNriPackageVersion>
+    <SharpNriDescsPackageVersion>192.0.0-next.3</SharpNriDescsPackageVersion>
+
+    <!--
+      next only (AGENTS.md#branches): SharpNRI's next is packed on this machine, not published. Added
+      to what NuGet.config names; on a machine without the folder the restore says so.
+    -->
+    <SharpNriLocalFeed Condition="'$(SHARPNRI_LOCAL_FEED)' != ''">$(SHARPNRI_LOCAL_FEED)</SharpNriLocalFeed>
+    <SharpNriLocalFeed Condition="'$(SharpNriLocalFeed)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))/nuget-local</SharpNriLocalFeed>
+    <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(SharpNriLocalFeed)</RestoreAdditionalProjectSources>
 
     <!--
       The pinned Microsoft.Direct3D.DXC package, for SharpSlang.Dxc only. Slang compiles to
