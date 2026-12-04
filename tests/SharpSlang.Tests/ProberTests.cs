@@ -396,6 +396,39 @@ public class ProberTests(ITestOutputHelper output)
         }
     }
 
+    private static readonly string[] Callees = ["system-value", "nothing", "uniform"];
+
+    [PatchedFact("U38")]
+    public void An_entry_point_that_calls_another_compiles()
+    {
+        // U38 (AGENTS.md#compilation-linking-and-diagnostics), patch 0025: the callee is an ordinary
+        // function where it was not selected, so the module declares the caller and nothing else.
+        foreach (var callee in Callees)
+        {
+            var spirv = Run($"called-entry-point-{callee}");
+            output.WriteLine($"{callee}: {spirv}");
+            Assert.True(spirv.ExitCode == 0, $"compiling an entry point that calls another ended the process ({callee}):\n{spirv}");
+            Assert.Equal(["OpEntryPoint", "LocalSize 2"], Lines(spirv, "OpEntryPoint").Concat(Lines(spirv, "LocalSize")));
+
+            var hlsl = Run($"called-entry-point-{callee}-hlsl");
+            output.WriteLine($"{callee}, HLSL: {hlsl}");
+            Assert.True(hlsl.ExitCode == 0, $"compiling an entry point that calls another for HLSL ended the process ({callee}):\n{hlsl}");
+            Assert.Contains("compiled", hlsl.Stdout, StringComparison.Ordinal);
+        }
+
+        static IEnumerable<string> Lines(Outcome outcome, string start) =>
+            outcome.Stdout.ReplaceLineEndings("\n").Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(start, StringComparison.Ordinal));
+    }
+
+    [ReleasePayloadFact("U38")]
+    public void An_entry_point_that_calls_another_ends_the_process()
+    {
+        // U38, asserted as wrong: the callee is processed as an entry point and has no layout.
+        var outcome = Run("called-entry-point-system-value");
+        output.WriteLine(outcome.ToString());
+        Assert.True(outcome.ExitCode is not (0 or 1 or 2), $"compiling an entry point that calls another no longer ends the process (U38):\n{outcome}");
+    }
+
     [NativeFact]
     public void Two_questions_moved_out_of_the_runner_on_suspicion_answer_here()
     {

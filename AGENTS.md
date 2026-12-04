@@ -835,7 +835,8 @@ defect, it stays while Slang's release payload is supported.
 
 - **A function without `[shader(...)]` is invisible to `FindEntryPoint(name)`**; the overload taking
   a `SlangStage` reaches it.
-- **An entry point that calls another entry point ends the process** (U38). Caller's rule: share a plain function.
+- **An entry point that calls another entry point ends the process** (U38). Caller's rule with Slang's
+  release: share a plain function.
 - **Link-time options**: `linkWithOptions` accepts every option and ignores many (U16). Handled:
   `LinkTimeOptions` types the ones that take effect (`Optimization`, `FloatingPointMode`); the rest
   go through `RawEntries`, and a raw entry and its typed form emit the same bytes.

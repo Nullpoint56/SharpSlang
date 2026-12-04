@@ -170,9 +170,46 @@ internal static class Cases
         ["downstream-compilers"] = DownstreamCompilers,
         ["missing-optimiser"] = MissingOptimiser,
 
+        // AGENTS.md#compilation-linking-and-diagnostics (U38): an entry point that calls another, compiled
+        // alone, with the three ways a callee can take its input.
+        ["called-entry-point-system-value"] = () => CompileCaller("int id : SV_DispatchThreadID", "id", "output[id] = id;", "int id : SV_DispatchThreadID"),
+        ["called-entry-point-nothing"] = () => CompileCaller("", "", "output[0] = 1;", ""),
+        ["called-entry-point-uniform"] = () => CompileCaller("uniform int n", "n", "output[n] = n;", "uniform int n"),
+        ["called-entry-point-system-value-hlsl"] = () => CompileCaller("int id : SV_DispatchThreadID", "id", "output[id] = id;", "int id : SV_DispatchThreadID", SlangCompileTarget.SLANG_HLSL),
+        ["called-entry-point-nothing-hlsl"] = () => CompileCaller("", "", "output[0] = 1;", "", SlangCompileTarget.SLANG_HLSL),
+        ["called-entry-point-uniform-hlsl"] = () => CompileCaller("uniform int n", "n", "output[n] = n;", "uniform int n", SlangCompileTarget.SLANG_HLSL),
+
         // The record layer is process-wide, so it is switched on only in a process of its own.
         ["record-replay"] = RecordReplay,
     };
+
+    /// <summary>
+    /// Compiles an entry point that calls another, the two in one program, and reports the thread
+    /// group sizes the SPIR-V declares: the caller's alone is right.
+    /// </summary>
+    private static void CompileCaller(string parameter, string argument, string body, string outer, SlangCompileTarget target = SlangCompileTarget.SLANG_SPIRV)
+    {
+        using var global = SlangGlobalSession.Create();
+        using var session = global.CreateSession(new SessionOptions { Targets = [new TargetOptions { Format = target }] });
+        using var module = session.LoadModuleFromSource("caller", "caller.slang", $$"""
+            RWStructuredBuffer<int> output;
+            [shader("compute")] [numthreads(4, 1, 1)] void inner({{parameter}}) { {{body}} }
+            [shader("compute")] [numthreads(2, 1, 1)] void outer({{outer}}) { inner({{argument}}); }
+            """);
+        using var inner = module.FindEntryPoint("inner");
+        using var caller = module.FindEntryPoint("outer");
+        using var program = session.Link(module, inner, caller);
+        var code = program.GetEntryPointCodeBytes(1, 0);
+        Console.Out.WriteLine($"    compiled {code.Length} bytes");
+        if (target != SlangCompileTarget.SLANG_SPIRV) return;
+
+        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(code);
+        for (var i = 5; i < words.Length; i += (int)(words[i] >> 16))
+        {
+            if ((words[i] & 0xFFFF) == 15) Console.Out.WriteLine("    OpEntryPoint");
+            if ((words[i] & 0xFFFF) == 16 && words[i + 2] == 17) Console.Out.WriteLine($"    LocalSize {words[i + 3]}");
+        }
+    }
 
     /// <summary>
     /// Records a compile into the folder <c>SHARPSLANG_PROBE_REPLAY_DIR</c> names and reports where
