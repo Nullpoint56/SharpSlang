@@ -179,6 +179,119 @@ public sealed class TargetValidationTests(ITestOutputHelper output)
         using var program = session.Link(module, entry);
         return TargetValidators.SpirvVal("dx-layout", program.GetEntryPointCodeBytes(0, 0), ["--scalar-block-layout"]);
     }
+
+    // ---------------------------------------------------------------- U39: opacity micromaps on an inline ray query
+
+    private const string MicromapQueries = """
+        RaytracingAccelerationStructure scene;
+        RWStructuredBuffer<uint> output;
+
+        RayDesc forward()
+        {
+            RayDesc ray;
+            ray.Origin = 0; ray.Direction = float3(0, 0, 1); ray.TMin = 0; ray.TMax = 1000;
+            return ray;
+        }
+
+        [shader("compute")]
+        [numthreads(1, 1, 1)]
+        void withMicromaps()
+        {
+            RayQuery<RAY_FLAG_NONE, RayQueryFeatures<RayQueryOpacityMicroMaps>> query;
+            query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, forward());
+            output[0] = query.Proceed() ? 1 : 0;
+        }
+
+        [shader("compute")]
+        [numthreads(1, 1, 1)]
+        void withoutMicromaps()
+        {
+            RayQuery<RAY_FLAG_NONE> query;
+            query.TraceRayInline(scene, RAY_FLAG_NONE, 0xff, forward());
+            output[1] = query.Proceed() ? 1 : 0;
+        }
+        """;
+
+    /// <summary>SPIR-V's RayTracingOpacityMicromapExecutionModeKHR capability.</summary>
+    private const uint OpacityMicromapExecutionModeCapability = 6032;
+
+    [PatchedFact("U39")]
+    public void An_inline_ray_query_opts_into_opacity_micromaps()
+    {
+        // U39, patched (0026, the spelling Slang's pull request #14644 proposes). VK_KHR_opacity_micromap
+        // requires the OpacityMicromapIdKHR execution mode, true, of every entry point whose ray queries
+        // meet micromaps; D3D12 requires RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS on the query (DXR 1.2,
+        // shader model 6.9). An entry point whose queries do not ask is compiled as before.
+        using var global = SlangGlobalSession.Create();
+        var spirv = new TargetOptions { Format = SlangCompileTarget.SLANG_SPIRV, Profile = "spirv_1_5", UseEntryPointNameInSpirv = true };
+
+        var with = MicromapCode(global, spirv, "withMicromaps");
+        Assert.Equal(new Dictionary<string, bool> { ["withMicromaps"] = true }, SpirvDecorations.OpacityMicromapModes(with));
+        Assert.Contains(OpacityMicromapExecutionModeCapability, SpirvDecorations.Capabilities(with));
+        var without = MicromapCode(global, spirv, "withoutMicromaps");
+        Assert.Empty(SpirvDecorations.OpacityMicromapModes(without));
+        Assert.DoesNotContain(OpacityMicromapExecutionModeCapability, SpirvDecorations.Capabilities(without));
+        if (SpirvValKnowsOpacityMicromaps())
+        {
+            var verdict = TargetValidators.SpirvVal("opacity-micromaps", with, []);
+            Assert.True(verdict.Accepted, verdict.Message);
+        }
+
+        var hlsl = new TargetOptions { Format = SlangCompileTarget.SLANG_HLSL, Profile = "sm_6_9" };
+        var withHlsl = MicromapCode(global, hlsl, "withMicromaps");
+        Assert.Contains(HlslMicromapQuery, System.Text.Encoding.UTF8.GetString(withHlsl), StringComparison.Ordinal);
+        Assert.DoesNotContain(HlslMicromapQuery, System.Text.Encoding.UTF8.GetString(MicromapCode(global, hlsl, "withoutMicromaps")), StringComparison.Ordinal);
+        if (TargetValidators.Unavailable(Validator.DxcHlsl) is null)
+        {
+            var verdict = TargetValidators.Dxc.Compile(withHlsl, ["-T", "cs_6_9", "-E", "withMicromaps"]);
+            Assert.True(verdict.Accepted, verdict.Message);
+        }
+
+        if (TargetValidators.Unavailable(Validator.DxilValidator) is null)
+        {
+            var verdict = TargetValidators.Dxc.Validate(MicromapCode(global, new TargetOptions { Format = SlangCompileTarget.SLANG_DXIL, Profile = "sm_6_9" }, "withMicromaps"));
+            Assert.True(verdict.Accepted, verdict.Message);
+        }
+    }
+
+    [ReleasePayloadFact("U39")]
+    public void An_inline_ray_query_cannot_opt_into_opacity_micromaps()
+    {
+        // U39, asserted as wrong: RayQuery takes ray flags only, so neither the proposed spelling nor
+        // HLSL's two-argument one compiles, and no SPIR-V the release emits declares the execution mode.
+        using var global = SlangGlobalSession.Create();
+        using var session = global.CreateSession(new SessionOptions { Targets = [new TargetOptions { Format = SlangCompileTarget.SLANG_SPIRV, Profile = "spirv_1_5" }] });
+        var proposed = Assert.Throws<SlangException>(() => session.LoadModuleFromSource("proposed", "proposed.slang", MicromapQueries));
+        Assert.Contains("RayQueryFeatures", proposed.Message, StringComparison.Ordinal);
+        var hlslSpelling = MicromapQueries.Replace("RayQueryFeatures<RayQueryOpacityMicroMaps>", "RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS", StringComparison.Ordinal);
+        var twoArguments = Assert.Throws<SlangException>(() => session.LoadModuleFromSource("hlsl", "hlsl.slang", hlslSpelling));
+        Assert.Contains("too many arguments", twoArguments.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>How Slang's HLSL spells a query with RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS (1) as its second argument.</summary>
+    private const string HlslMicromapQuery = "RayQuery<0U, 1U >";
+
+    private static byte[] MicromapCode(SlangGlobalSession global, TargetOptions target, string entryPoint)
+    {
+        using var session = global.CreateSession(new SessionOptions { Targets = [target] });
+        using var module = session.LoadModuleFromSource("micromaps", "micromaps.slang", MicromapQueries);
+        using var entry = module.FindEntryPoint(entryPoint);
+        using var program = session.Link(module, entry);
+        return program.GetEntryPointCodeBytes(0, 0);
+    }
+
+    /// <summary>
+    /// Whether this spirv-val knows SPV_KHR_opacity_micromap: SPIRV-Tools v2026.4 does (measured);
+    /// Ubuntu 24.04's v2025.1 predates the extension, and refuses its capability as unknown.
+    /// </summary>
+    private static bool SpirvValKnowsOpacityMicromaps()
+    {
+        if (TargetValidators.Unavailable(Validator.SpirvVal) is not null) return false;
+        var match = System.Text.RegularExpressions.Regex.Match(TargetValidators.Tool("spirv-val").Version, @"v(\d+)\.(\d+)");
+        return match.Success
+            && (int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture),
+                int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)).CompareTo((2026, 4)) >= 0;
+    }
     [ValidatorFact(Validator.DxilValidator)]
     public void Slang_compute_corpus_dxil_passes_the_dxil_dll_validator() => CheckCompute("dxil");
 

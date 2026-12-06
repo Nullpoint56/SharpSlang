@@ -443,10 +443,10 @@ foreach ($kv in $libs.GetEnumerator()) {
 # Load-time dependencies of each staged library, exactly. Slang loads its companions (slang-glslang,
 # dxcompiler, slang-llvm) itself at run time by name, so none may be a load-time import, and with the
 # C runtime static none of the VC++ / UCRT DLLs may be either. The same lists, measured on the
-# official v2026.21 release, are in NativePayloadTests.
+# official v2026.23.1 release, are in NativePayloadTests.
 if ($targetWindows) {
     $expectedImports = @{
-        "slang-compiler.dll"    = @("ADVAPI32.dll", "KERNEL32.dll", "ole32.dll", "SHELL32.dll")
+        "slang-compiler.dll"    = @("ADVAPI32.dll", "KERNEL32.dll", "ole32.dll")
         "slang-glslang.dll"     = @("ADVAPI32.dll", "KERNEL32.dll")
         "slang-glsl-module.dll" = @("KERNEL32.dll")
     }

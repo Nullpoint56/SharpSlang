@@ -421,6 +421,20 @@ public enum CompilerOptionName
     /// <para>such as using uniform parameters as mutable temporaries. Has no effect on other dialects.</para>
     /// </remarks>
     EnableExtendedHLSLBackwardsCompatibility = 163,
+    /// <summary><c>bool</c>: Makes the implicit <c>this</c> parameter of HLSL methods <c>inout</c> by default.</summary>
+    /// <remarks>
+    /// <para>Defaults to false. Has no effect on Slang or GLSL inputs, or methods with an explicit</para>
+    /// <para>mode.</para>
+    /// </remarks>
+    HLSLMethodsMutatingByDefault = 164,
+    /// <summary><c>bool</c>: After the compiler emits code for a target, also compile or validate the emitted</summary>
+    /// <remarks>
+    /// <para>code with the downstream compiler or validator that matches the target (for example the</para>
+    /// <para>Metal compiler for <c>metal</c>, or the SPIR-V validator for <c>spirv</c>). The compile fails if</para>
+    /// <para>the downstream tool is not available, cannot run, or reports an error, and also if the</para>
+    /// <para>target has no downstream tool.</para>
+    /// </remarks>
+    ValidateWithDownstreamCompiler = 165,
     /// <summary>Do not assign an explicit value to CountOf. It must remain one past the last option,</summary>
     /// <remarks>
     /// <para>which it derives implicitly from the preceding (highest-valued) enumerator.</para>

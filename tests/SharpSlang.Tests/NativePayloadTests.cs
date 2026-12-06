@@ -216,7 +216,7 @@ public sealed class NativePayloadTests
     // so none is an import, and nothing is delay-loaded.
     private static readonly Dictionary<string, string[]> PeImports = new()
     {
-        ["slang-compiler.dll"] = ["ADVAPI32.dll", "KERNEL32.dll", "ole32.dll", "SHELL32.dll"],
+        ["slang-compiler.dll"] = ["ADVAPI32.dll", "KERNEL32.dll", "ole32.dll"],
         ["slang-glslang.dll"] = ["ADVAPI32.dll", "KERNEL32.dll"],
     };
 

@@ -4,7 +4,7 @@ C# bindings over the [Slang](https://github.com/shader-slang/slang) shader compi
 and full reflection, plus opt-in packages that bake a shader's code and reflection into one file and
 read it back without the compiler. Pure managed P/Invoke over a pinned Slang release. MIT licensed.
 **Beta**: the API may still change between releases. Each release pins one Slang release, and every
-package's major is that release as `YYYYRRP` (Slang v2026.21 is `2026210`).
+package's major is that release as `YYYYRRP` (Slang v2026.23.1 is `2026231`).
 
 ```csharp
 using SharpSlang;

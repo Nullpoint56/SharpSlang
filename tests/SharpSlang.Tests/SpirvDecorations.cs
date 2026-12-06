@@ -298,6 +298,38 @@ public static class SpirvDecorations
         return result;
     }
 
+    /// <summary>
+    /// Each entry point's <c>OpacityMicromapIdKHR</c> execution mode (SPV_KHR_opacity_micromap), by
+    /// name: true where its Enable operand is an <c>OpConstantTrue</c>, false for any other id. An
+    /// entry point that declares none is absent.
+    /// </summary>
+    public static Dictionary<string, bool> OpacityMicromapModes(ReadOnlySpan<byte> spirv)
+    {
+        const uint OpConstantTrue = 41;
+        const uint OpacityMicromapIdKHR = 6031;
+
+        var instructions = Instructions(MemoryMarshal.Cast<byte, uint>(spirv));
+        var trueIds = instructions.Where(i => i.Op == OpConstantTrue && i.Operands.Length == 2).Select(i => i.Operands[1]).ToHashSet();
+        var modes = new Dictionary<uint, bool>();
+        foreach (var (op, o) in instructions)
+            if (op == OpExecutionModeId && o.Length == 3 && o[1] == OpacityMicromapIdKHR) modes[o[0]] = trueIds.Contains(o[2]);
+
+        var result = new Dictionary<string, bool>();
+        foreach (var e in EntryPointIds(spirv))
+            if (modes.TryGetValue(e.Id, out var enabled)) result[e.Name] = enabled;
+        return result;
+    }
+
+    /// <summary>Every <c>OpCapability</c> the module declares.</summary>
+    public static HashSet<uint> Capabilities(ReadOnlySpan<byte> spirv)
+    {
+        const uint OpCapability = 17;
+        return Instructions(MemoryMarshal.Cast<byte, uint>(spirv))
+            .Where(i => i.Op == OpCapability && i.Operands.Length == 1)
+            .Select(i => i.Operands[0])
+            .ToHashSet();
+    }
+
     private static List<(uint Id, uint Model, string Name)> EntryPointIds(ReadOnlySpan<byte> spirv)
     {
         const uint OpEntryPoint = 15;

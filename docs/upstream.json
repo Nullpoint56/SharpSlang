@@ -10,7 +10,7 @@
       "patch": "0002-element-count-of-a-specialization-sized-array.patch",
       "test": "ProberTests.The_element_count_of_a_specialization_sized_array_is_unknown",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U2",
@@ -20,7 +20,7 @@
       "patch": "0003-binding-ranges-of-a-specialization-sized-array.patch",
       "test": "ProberTests.A_specialization_sized_resource_array_has_binding_ranges_of_unknown_count",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U3",
@@ -30,7 +30,7 @@
       "patch": "0004-specialize-generic-mismatched-arguments.patch",
       "test": "ProberTests.A_mismatched_generic_argument_list_is_refused_with_a_diagnostic",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U4",
@@ -40,7 +40,7 @@
       "patch": "0001-specialize-type-diagnose-argument-count.patch",
       "test": "ProberTests.Specializing_a_non_generic_type_is_refused_with_a_diagnostic",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U5",
@@ -50,7 +50,7 @@
       "patch": "0016-specialization-sized-constant-buffer-binding.patch",
       "test": "UnknownSizeTests.A_buffer_with_no_fixed_size_keeps_its_binding",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U6",
@@ -60,7 +60,7 @@
       "patch": "0014-wide-vertex-input-two-locations.patch",
       "test": "NriValidationTests.A_wide_64_bit_vertex_input_is_given_two_locations",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#13427"
       ]
@@ -123,7 +123,7 @@
       "patch": "0007-document-loaded-module-ownership.patch",
       "test": "HeaderDocumentationTests.The_header_says_a_loaded_module_is_owned_by_the_session",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U13",
@@ -173,7 +173,7 @@
       "patch": "0021-vertex-id-loads-in-source-order.patch",
       "test": "SpirvDigestTests.SV_VertexID_builtins_are_numbered_in_source_order",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U18",
@@ -183,7 +183,7 @@
       "patch": "0009-glsl-patch-constant-function-void.patch",
       "test": "TargetValidationTests.A_hull_shaders_patch_constant_function_returns_void_in_glsl",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#14335"
       ]
@@ -196,7 +196,7 @@
       "patch": "0010-glsl-domain-input-unsized.patch",
       "test": "TargetValidationTests.A_domain_shaders_patch_input_compiles_as_glsl",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#14335"
       ]
@@ -209,7 +209,7 @@
       "patch": "0012-wgsl-override-not-const.patch",
       "test": "TargetValidationTests.A_value_computed_from_a_specialization_constant_is_not_a_wgsl_const",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#14285"
       ]
@@ -262,7 +262,7 @@
       "patch": "0011-cpp-prelude-half-vector-ops.patch",
       "test": "TargetValidationTests.Half_vector_arithmetic_and_comparison_compile_as_cpp",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#14037",
         "#14194"
@@ -332,7 +332,7 @@
       "patch": "0008-link-with-options-owns-its-options.patch",
       "test": "CompositeTests.A_composite_linked_a_second_time_emits_what_its_second_links_options_say",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U31",
@@ -342,7 +342,7 @@
       "patch": "0005-module-path-already-loaded.patch",
       "test": "CompilationTests.A_second_module_from_source_at_the_same_path_is_diagnosed_naming_the_path",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U32",
@@ -352,7 +352,7 @@
       "patch": "0020-cpp-append-consume-counter.patch",
       "test": "TargetValidationTests.Append_and_consume_buffers_compile_as_cpp",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#14192"
       ]
@@ -365,7 +365,7 @@
       "patch": "0019-parameter-block-space-offset.patch",
       "test": "SecondOpinionTests.A_top_level_parameter_blocks_sub_object_range_reports_its_space",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U34",
@@ -375,7 +375,7 @@
       "patch": "0022-glsl-tessellation-layouts.patch",
       "test": "TargetValidationTests.The_tessellation_stages_declare_their_glsl_layouts",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U35",
@@ -385,7 +385,7 @@
       "patch": "0023-glsl-hull-output-invocation-id.patch",
       "test": "TargetValidationTests.The_hull_shader_compiles_as_glsl",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U36",
@@ -405,7 +405,7 @@
       "patch": "0024-dx-layout-matrix-padding.patch",
       "test": "TargetValidationTests.A_member_packed_after_a_row_major_matrix_is_valid_under_dx_layout",
       "state": "patched",
-      "verified": "v2026.21"
+      "verified": "v2026.23.1"
     },
     {
       "id": "U38",
@@ -415,9 +415,23 @@
       "patch": "0025-called-entry-point.patch",
       "test": "ProberTests.An_entry_point_that_calls_another_compiles",
       "state": "patched",
-      "verified": "v2026.21",
+      "verified": "v2026.23.1",
       "upstream": [
         "#12392"
+      ]
+    },
+    {
+      "id": "U39",
+      "title": "An inline ray query cannot opt into opacity micromaps",
+      "area": "SPIR-V",
+      "kind": "Slang defect",
+      "patch": "0026-ray-query-opacity-micromaps.patch",
+      "test": "TargetValidationTests.An_inline_ray_query_opts_into_opacity_micromaps",
+      "state": "patched",
+      "verified": "v2026.23.1",
+      "upstream": [
+        "#13438",
+        "#14644"
       ]
     }
   ]
