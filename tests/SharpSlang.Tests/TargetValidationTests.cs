@@ -746,7 +746,8 @@ public sealed class TargetValidationTests(ITestOutputHelper output)
         public static readonly Dictionary<string, Expected> Hlsl = Table(
             (["subpass-inputs/siFragment"], new(Outcome.ValidatorRejects, "SubpassInput is a Vulkan specific feature", "Vulkan only: Slang writes it into the HLSL and dxc refuses it for DXIL, as on the DXIL target")),
             (["wide-vertex-inputs/wvVertex"], new(Outcome.ValidatorRejects, "cannot be used as shader inputs or outputs", "D3D has no 64-bit stage input: Slang writes it into the HLSL and dxc refuses it, as on the DXIL target")),
-            (["compute-specialized/csCompute"], new(Outcome.SlangRefuses, SpecializedNumthreads, NoSpecializedNumthreads)));
+            (["compute-specialized/csCompute"], new(Outcome.SlangRefuses, SpecializedNumthreads, NoSpecializedNumthreads)),
+            (["compute:disable-warning.slang"], new(Outcome.ValidatorRejects, "use of undeclared identifier 'int16_t'", "int16_t needs dxc's -enable-16bit-types, which Slang passes when it compiles DXIL itself and this check, compiling the HLSL alone, does not")));
 
         public static readonly Dictionary<string, Expected> Glsl = Table(
             (["tessellation/teHull"], new(Outcome.ValidatorRejects, "non-void function must return a value", "U18: the patch-constant function is declared to return its struct and ends in a bare return; behind it U19's input size, U34's layout and U35's output index, all patched", FixedBy: "U35")),
@@ -786,7 +787,9 @@ public sealed class TargetValidationTests(ITestOutputHelper output)
             (["compute:byte-address-buffer-64bit.slang"], new(Outcome.ValidatorRejects, "automatic conversions cannot convert elements of `u64` to `u32`", "U25: WGSL has no 64-bit integer, and Slang writes u64 into it")),
             (["compute:half-rw-texture-convert.slang", "compute:half-rw-texture-convert2.slang"],
                 new(Outcome.SlangRefuses, "does not support 'read_write' access for storage textures in WGSL", "WGSL has no read-write rgba16float storage texture; Slang diagnoses it (E56106)")),
-            (["compute:loop-unroll.slang"], new(Outcome.SlangRefuses, "array of resource types not supported in WGSL", "WGSL has no arrays of buffers; Slang diagnoses it (E56105)")));
+            (["compute:loop-unroll.slang", "compute:buffer-type-splitting.slang"], new(Outcome.SlangRefuses, "array of resource types not supported in WGSL", "WGSL has no arrays of buffers; Slang diagnoses it (E56105)")),
+            (["compute:disable-warning.slang"], new(Outcome.SlangRefuses, "16-bit integers not supported in WGSL", "WGSL has no 16-bit integer; Slang diagnoses it (E56103)")),
+            (["compute:half-rw-texture-simple.slang"], new(Outcome.SlangRefuses, "WGSL supports only f32/i32/u32 type textures", "WGSL has no half texture; Slang refuses it with a static assertion in its core module (E41400)")));
 
         public static readonly Dictionary<string, Expected> Cuda = Table(
             (["descriptor-kinds/dkFragment", "subpass-inputs/siFragment", "tessellation/teHull", "tessellation/teDomain", "geometry/gsGeometry",

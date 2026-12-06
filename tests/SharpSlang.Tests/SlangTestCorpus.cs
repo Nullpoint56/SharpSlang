@@ -233,6 +233,9 @@ public static partial class SlangTestCorpus
     {
         public override string ToString() => Source;
 
+        /// <summary>Whether slang-test defines <c>SLANG_TEST_VK</c> for the Vulkan run: a line of the <c>targets=</c> format.</summary>
+        public bool DefinesVulkanMacro { get; init; }
+
         /// <summary>
         /// Whether the expected values are typed rather than raw words.
         /// </summary>
@@ -270,11 +273,9 @@ public static partial class SlangTestCorpus
             var text = File.ReadAllText(path);
             if (text.Contains("//TEST_IGNORE_FILE", StringComparison.Ordinal)) continue;
 
-            // The Vulkan leg of the directive, not any of the others. A file typically declares
-            // five — cpu, cuda, dx12, slang and vk — and only the last says anything about what
-            // this package produces.
-            var directive = VulkanComputeDirective().Match(text);
-            if (!directive.Success) continue;
+            // The Vulkan leg of the directive, not any of the others: only it says anything about
+            // what this package produces.
+            if (VulkanComputeLine(text) is not { } directive) continue;
 
             var expected = Path.Combine(directory, $"{name}.expected.txt");
             if (!File.Exists(expected)) continue;
@@ -301,8 +302,9 @@ public static partial class SlangTestCorpus
             if (!inputs.Any(i => i.IsOutput)) continue;
 
             cases.Add(new ComputeCase(
-                name, text, directive.Groups["args"].Value.Trim(), inputs, images, samplers,
-                [.. File.ReadAllLines(expected).Where(l => l.Trim().Length > 0)]));
+                name, text, directive.Arguments.Trim(), inputs, images, samplers,
+                [.. File.ReadAllLines(expected).Where(l => l.Trim().Length > 0)])
+            { DefinesVulkanMacro = directive.FromTargets });
         }
 
         return cases;
@@ -457,11 +459,12 @@ public static partial class SlangTestCorpus
 
         return new ImageInput(
             int.Parse(match.Groups["dim"].Value, CultureInfo.InvariantCulture),
-            // A sampled texture usually names no format; the shader's element type decides, and
-            // every one in this corpus is a float.
+            // A sampled texture usually names no format, and render-test then makes it RGBA8Unorm
+            // (InputTextureDesc in slang/tools/render-test/shader-input-layout.h): four channels of
+            // one, which a shader reading .y or .w sees.
             match.Groups["format"].Success && match.Groups["format"].Value.Length > 0
                 ? match.Groups["format"].Value.Trim()
-                : "R32Float",
+                : "RGBA8Unorm",
             uint.Parse(match.Groups["size"].Value, CultureInfo.InvariantCulture),
             named.Groups["name"].Value,
             Storage: match.Groups["rw"].Success);
@@ -490,6 +493,7 @@ public static partial class SlangTestCorpus
         "R32Float" => "R32_SFLOAT",
         "RG32Float" => "RG32_SFLOAT",
         "RGBA32Float" => "RGBA32_SFLOAT",
+        "RGBA8Unorm" => "RGBA8_UNORM",
         _ => null,
     };
 
@@ -698,11 +702,50 @@ public static partial class SlangTestCorpus
         _ => null,
     };
 
-    // The Vulkan leg of a compute directive. COMPARE_COMPUTE and COMPARE_COMPUTE_EX differ in what
+    /// <summary>
+    /// The arguments of the first compute line that runs on Vulkan, and whether it names its
+    /// targets in <c>targets=</c>, or null. A line of the old format names its API among its
+    /// arguments (<c>-vk</c>); a line of the new one has the option <c>targets=</c>, <c>all</c> when
+    /// it has none, and slang-test defines <c>SLANG_TEST_VK</c> for its Vulkan run
+    /// (slang/tools/slang-test/README.md, "The option targets="). Slang's tests moved to the new
+    /// format in v2026.23.
+    /// </summary>
+    private static (string Arguments, bool FromTargets)? VulkanComputeLine(string text)
+    {
+        foreach (Match line in ComputeDirective().Matches(text))
+        {
+            var arguments = line.Groups["args"].Value;
+            if (OldFormatApi().Match(arguments) is { Success: true } api)
+            {
+                if (api.Groups["api"].Value == "vk") return (arguments, false);
+                continue;
+            }
+
+            // COMPARE_COMPUTE adds -compute; COMPARE_COMPUTE_EX adds nothing and names its own mode.
+            if (line.Groups["command"].Value == "COMPARE_COMPUTE_EX" && !arguments.Contains("-compute", StringComparison.Ordinal)) continue;
+            var targets = "all";
+            foreach (var option in line.Groups["options"].Value.Split(','))
+            {
+                var pair = option.Split('=', 2);
+                if (pair.Length == 2 && pair[0].Trim() == "targets") targets = pair[1].Trim();
+            }
+
+            if (targets.Split('+').Any(t => t == "vk" || (t.StartsWith("all", StringComparison.Ordinal) && !t.Split('-').Skip(1).Contains("vk"))))
+                return (arguments, true);
+        }
+
+        return null;
+    }
+
+    // A compute line, old format or new. COMPARE_COMPUTE and COMPARE_COMPUTE_EX differ in what
     // slang-test does with the result, not in what the shader is, so both count.
-    [GeneratedRegex(@"^[ \t]*//TEST(?:\([^)]*\))?[ \t]*:[ \t]*COMPARE_COMPUTE[A-Z_]*[ \t]*:(?<args>[^\r\n]*-vk\b[^\r\n]*)$",
+    [GeneratedRegex(@"^[ \t]*//TEST(?:\([^)]*\))?[ \t]*:[ \t]*(?<command>COMPARE_COMPUTE(?:_EX)?)[ \t]*(?:\((?<options>[^)]*)\))?[ \t]*:(?<args>[^\r\n]*)$",
         RegexOptions.Multiline)]
-    private static partial Regex VulkanComputeDirective();
+    private static partial Regex ComputeDirective();
+
+    // The arguments by which a line of the old format chooses its API.
+    [GeneratedRegex(@"(?:^|\s)-(?<api>vk|cpu|cuda|dx11|dx12|metal|wgpu|wgsl|llvm)\b")]
+    private static partial Regex OldFormatApi();
 
     [GeneratedRegex(@"^[ \t]*//TEST_INPUT[ \t]*:[ \t]*(?<body>[^\r\n]*)$", RegexOptions.Multiline)]
     private static partial Regex TestInput();

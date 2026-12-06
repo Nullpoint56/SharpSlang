@@ -74,14 +74,14 @@ verify <file> --repo Nullpoint56/SharpSlang`.
 
 ## What is tested
 
-The suite has **1318 tests**, run against oracles rather than values typed by hand:
+The suite has **1321 tests**, run against oracles rather than values typed by hand:
 - a C++ probe that checks every struct and all 279 `DllImport` entry points against `slang.h`;
 - the Khronos and D3D12 validation layers, judging real NRI pipelines built from a 33-shader corpus;
 - Slang's own reflection tests;
 - a pixel-exact render on Vulkan and D3D12;
 - each compile target's own tool.
 
-It also dispatches 56 shaders from Slang's `tests/compute`. Every Slang defect found is recorded in
+It also dispatches 108 shaders from Slang's `tests/compute`. Every Slang defect found is recorded in
 [docs/upstream.md](docs/upstream.md).
 
 ## Building from source

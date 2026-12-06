@@ -204,7 +204,7 @@ A composite may be linked more than once, each `LinkWithOptions` call with optio
 **One path per module.** Loading a second module from source under a path the session already
 loaded one from fails with E38208, naming the path. Give each module from source its own path.
 
-**Slang's standard modules.** `import slang.neural`, `slang.numerics`, `slang.functional` and
+**Slang's standard modules.** `import slang.neural`, `slang.numerics`, `slang.functional`, `slang.raytracing.portable` and
 `experimental.workgraph` resolve to the `slang-standard-module-<version>/` folder beside the
 compiler, which the package puts there in every kind of output. Slang declares each of them
 experimental and refuses the import (`E00104`, "is an experimental module") unless the session asks

@@ -226,8 +226,8 @@ Everything a consumer could use is bound (Decisions); what is left, measured by 
   one (the `DllImport` resolves the first; Slang `dlopen`s the second by its versioned name), the
   standard modules, the licences and third-party notices. Not staged: `slang-llvm`, `gfx`,
   `slang-glsl-module` (only with `-WithGlslModule`), the executables. `-StandardModules
-  WithoutNeuralNumerics` stages workgraph and functional only (most of the size is the numerics
-  modules); the default, `All`, is the release's set.
+  WithoutNeuralNumerics` stages workgraph, functional and raytracing only (most of the size is the
+  numerics modules); the default, `All`, is the release's set.
 - **Versions**: `SharpSlangVersion` is the release (`SharpSlang`, `.Dxc`, `.Pipeline.Bake`,
   `.Pipeline.CodeGen`, `.Pipeline.NRI`); `SharpSlangDescsVersion` and `SharpSlangPipelineVersion` move only when their
   sources change (`tools/ci/descs-version.ps1`). Dependencies between this repository's packages
@@ -425,7 +425,7 @@ fails on a skip. Both are commit-relative: run them on the committed tree.
 
 - `ShaderCorpus`: a 33-shader corpus compiled, reflected, projected and validated by the corpus theories.
 - Slang's own `tests/reflection` (31 shaders with Slang's expected reflection) and `tests/compute`
-  (the suite dispatches 56 shaders from it), fetched at the pin into `obj/slang-tests/`. The listing
+  (the suite dispatches 108 shaders from it), fetched at the pin into `obj/slang-tests/`. The listing
   uses the GitHub API, so the tests read `GITHUB_TOKEN` when set and fail loudly rather than run a subset.
 - A warm `obj/` hides a missing fetch: delete `obj/slang-headers` and `obj/slang-tests` before
   calling a header-reading check verified.

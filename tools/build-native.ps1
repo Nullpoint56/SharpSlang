@@ -37,7 +37,7 @@
   All (default): every standard module Slang builds, the same set fetch-native.ps1 stages from the
   official release. WithoutNeuralNumerics: drops the slang.neural and slang.numerics modules (31 MB
   of the 37 MB directory at v2026.21; `import slang.neural` / `import slang.numerics` then fails),
-  keeping experimental/workgraph and slang/functional. Staging only: the build is the same. The
+  keeping experimental/workgraph, slang/functional and slang/raytracing. Staging only: the build is the same. The
   payload contract in NativePayloadTests is All's; a different set must be reconciled there.
 
 .PARAMETER WithGlslModule

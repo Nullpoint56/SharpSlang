@@ -1,4 +1,5 @@
-// Slang's standard modules (slang.neural, slang.numerics, slang.functional, experimental.workgraph):
+// Slang's standard modules (slang.neural, slang.numerics, slang.functional, slang.raytracing.portable,
+// experimental.workgraph):
 // where Slang looks for them, and that the binding can import them.
 //
 // Slang resolves an import it did not find on the session's search paths beside the library it is
@@ -34,13 +35,14 @@ public class StandardModuleTests
     }
 
     // The importing module's dependency files name the imported module's .slang sources where the
-    // payload ships them (neural and workgraph), resolved in the folder its .slang-module was read
+    // payload ships them (neural, raytracing and workgraph), resolved in the folder its .slang-module was read
     // from, and nothing for the two shipped as .slang-module alone (numerics, functional). Slang
-    // never names the .slang-module file itself there (measured, v2026.21, win-x64).
+    // never names the .slang-module file itself there (measured, v2026.23.1, win-x64).
     [NativeTheory]
     [InlineData("slang.neural", "slang/neural.slang", 22)]
     [InlineData("slang.numerics", null, 0)]
     [InlineData("slang.functional", null, 0)]
+    [InlineData("slang.raytracing.portable", "slang/raytracing/portable.slang", 8)]
     [InlineData("experimental.workgraph", "experimental/workgraph.slang", 1)]
     public void With_experimental_features_a_standard_module_imports_from_beside_the_loaded_compiler(string import, string? source, int sources)
     {
