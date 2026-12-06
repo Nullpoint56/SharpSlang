@@ -19,7 +19,7 @@ Measured on v2026.21 (win-x64): both tests' C++ output refused by clang++ -std=c
 slang-rhi's CPU backend in a build with SLANG_ENABLE_TESTS (MSVC C2065, 'half': undeclared
 identifier).
 diff --git a/prelude/slang-cpp-scalar-intrinsics.h b/prelude/slang-cpp-scalar-intrinsics.h
-index c13763c..16f90c6 100644
+index c13763c4b..16f90c683 100644
 --- a/prelude/slang-cpp-scalar-intrinsics.h
 +++ b/prelude/slang-cpp-scalar-intrinsics.h
 @@ -741,6 +741,10 @@ struct half
@@ -34,7 +34,7 @@ index c13763c..16f90c6 100644
  
  union Union16
 diff --git a/prelude/slang-cpp-types-core.h b/prelude/slang-cpp-types-core.h
-index 10d694b..b1e45e4 100644
+index 10d694bb6..b1e45e41b 100644
 --- a/prelude/slang-cpp-types-core.h
 +++ b/prelude/slang-cpp-types-core.h
 @@ -370,6 +370,11 @@ SLANG_INT_VECTOR_OPS(uintptr_t)

@@ -1,9 +1,9 @@
 Emit the atomic counter of an append or consume structured buffer on the C++ target.
 
-lowerAppendConsumeStructuredBuffers (source/slang/slang-ir-lower-append-consume-structured-buffer.cpp)
+lowerAppendConsumeStructuredBuffers (source/slang/ir-passes/slang-ir-lower-append-consume-structured-buffer.cpp)
 turns an AppendStructuredBuffer or ConsumeStructuredBuffer into an element buffer and a counter of
 Atomic<int>, and its Append and Consume into an AtomicInc or AtomicDec of the counter. The C++
-emitter (source/slang/slang-emit-cpp.cpp) emits AtomicAdd through the prelude's
+emitter (source/slang/emission/slang-emit-cpp.cpp) emits AtomicAdd through the prelude's
 _slang_atomic_add_* helpers and has no case for AtomicInc or AtomicDec, which therefore reach the
 default and are reported as E99999 "unimplemented feature in Slang compiler: unexpected IR opcode
 during code emit". The SPIR-V, DXIL and HLSL targets compile the same shader.
@@ -14,11 +14,11 @@ as tools/slang-unit-test/unit-test-cpp-append-consume-buffer.cpp.
 
 Measured on v2026.21 (win-x64): E99999 for a compute shader with an append and a consume buffer on
 the C++ target.
-diff --git a/source/slang/slang-emit-cpp.cpp b/source/slang/slang-emit-cpp.cpp
-index 2974d07..3bba444 100644
---- a/source/slang/slang-emit-cpp.cpp
-+++ b/source/slang/slang-emit-cpp.cpp
-@@ -1365,7 +1365,15 @@ bool CPPSourceEmitter::tryEmitInstStmtImpl(IRInst* inst)
+diff --git a/source/slang/emission/slang-emit-cpp.cpp b/source/slang/emission/slang-emit-cpp.cpp
+index 014149bae..d4ddb62db 100644
+--- a/source/slang/emission/slang-emit-cpp.cpp
++++ b/source/slang/emission/slang-emit-cpp.cpp
+@@ -1379,7 +1379,15 @@ bool CPPSourceEmitter::tryEmitInstStmtImpl(IRInst* inst)
              return true;
          }
      case kIROp_AtomicAdd:
@@ -35,7 +35,7 @@ index 2974d07..3bba444 100644
              // Lower AtomicAdd on a pointer-to-uint/int slot to a call
              // through the CPU prelude helpers. Matches HLSL/GLSL
              // semantics: returns the prior value as the inst result.
-@@ -1415,7 +1423,12 @@ bool CPPSourceEmitter::tryEmitInstStmtImpl(IRInst* inst)
+@@ -1429,7 +1437,12 @@ bool CPPSourceEmitter::tryEmitInstStmtImpl(IRInst* inst)
              // chosen by `emitOperand` from the IR operand's type, so
              // the literal width here matches the chosen `helper`
              // signature automatically.
@@ -51,7 +51,7 @@ index 2974d07..3bba444 100644
              // here; see those helpers for the per-toolchain ordering
 diff --git a/tools/slang-unit-test/unit-test-cpp-append-consume-buffer.cpp b/tools/slang-unit-test/unit-test-cpp-append-consume-buffer.cpp
 new file mode 100644
-index 0000000..80317cb
+index 000000000..654c443ec
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-cpp-append-consume-buffer.cpp
 @@ -0,0 +1,63 @@
@@ -66,7 +66,7 @@ index 0000000..80317cb
 +// An AppendStructuredBuffer and a ConsumeStructuredBuffer are lowered to an element buffer and an
 +// atomic counter, which the C++ target emits through its atomic-add helpers.
 +
-+SLANG_UNIT_TEST(cppAppendConsumeBuffer)
++SLANG_UNIT_TEST(cppAppendConsumeBuffer, NoRenderApi)
 +{
 +    const char* source = R"(
 +        AppendStructuredBuffer<float4> abOut;

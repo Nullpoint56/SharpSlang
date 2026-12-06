@@ -1,6 +1,6 @@
 {
   "$comment": "The patch registry: every Slang defect this repository has found, and what became of it. The single source of truth; the index of docs/upstream.md is generated from it (pwsh tools/ci/patch-registry.ps1 -Write) and checked against it in lint. Fields and states: AGENTS.md#patches.",
-  "slang": "v2026.21",
+  "slang": "v2026.23.1",
   "defects": [
     {
       "id": "U1",

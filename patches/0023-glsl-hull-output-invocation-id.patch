@@ -3,7 +3,7 @@ Index a hull shader's per-vertex outputs with gl_InvocationID itself on the GLSL
 GLSL requires a tessellation control shader to index its per-vertex outputs with gl_InvocationID:
 "tessellation-control per-vertex output l-value must be indexed with gl_InvocationID". HLSL's
 SV_OutputControlPointID is a uint, and gl_InvocationID, which the GLSL legalization
-(source/slang/slang-ir-glsl-legalize.cpp) maps it to, an int, so the store of the returned control
+(source/slang/ir-passes/slang-ir-glsl-legalize.cpp) maps it to, an int, so the store of the returned control
 point is indexed with the builtin behind a conversion:
 `entryPointParam_teHull_tePosition_0[uint(gl_InvocationID)] = ...;`, which glslang refuses. The
 SPIR-V target's module for the same shader is valid.
@@ -15,11 +15,11 @@ negative. A regression test is added as tools/slang-unit-test/unit-test-glsl-hul
 
 Measured on v2026.21 (win-x64): glslangValidator -V --target-env vulkan1.2 -S tesc refused the hull
 shader's GLSL once the stage's other errors were patched.
-diff --git a/source/slang/slang-ir-glsl-legalize.cpp b/source/slang/slang-ir-glsl-legalize.cpp
-index f34e007..fe5c03c 100644
---- a/source/slang/slang-ir-glsl-legalize.cpp
-+++ b/source/slang/slang-ir-glsl-legalize.cpp
-@@ -4932,6 +4932,48 @@ void legalizeTargetBuiltinVar(GLSLLegalizationContext& context)
+diff --git a/source/slang/ir-passes/slang-ir-glsl-legalize.cpp b/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
+index 34fd31625..80bcee917 100644
+--- a/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
++++ b/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
+@@ -4949,6 +4949,48 @@ void legalizeTargetBuiltinVar(GLSLLegalizationContext& context)
      }
  }
  
@@ -68,7 +68,7 @@ index f34e007..fe5c03c 100644
  void legalizeEntryPointForGLSL(
      Session* session,
      IRModule* module,
-@@ -5147,6 +5189,9 @@ void legalizeEntryPointForGLSL(
+@@ -5164,6 +5206,9 @@ void legalizeEntryPointForGLSL(
          }
      }
  
@@ -80,7 +80,7 @@ index f34e007..fe5c03c 100644
      // we will replace these builtins with additional compute logic here.
 diff --git a/tools/slang-unit-test/unit-test-glsl-hull-output-invocation-id.cpp b/tools/slang-unit-test/unit-test-glsl-hull-output-invocation-id.cpp
 new file mode 100644
-index 0000000..0845641
+index 000000000..525e01636
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-glsl-hull-output-invocation-id.cpp
 @@ -0,0 +1,80 @@
@@ -96,7 +96,7 @@ index 0000000..0845641
 +// gl_InvocationID itself, so the store of a hull shader's returned control point must not wrap it
 +// in the uint conversion SV_OutputControlPointID's type implies.
 +
-+SLANG_UNIT_TEST(glslHullOutputInvocationId)
++SLANG_UNIT_TEST(glslHullOutputInvocationId, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct TeControl { float3 tePosition : POSITION; };

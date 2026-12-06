@@ -9,7 +9,7 @@ of an OpEntryPoint") and spirv-opt reads a null out of; on the other paths
 translateEntryPointInParamToBorrow asks a parameter for a layout it does not have, a null dereference
 in a release build. The process ends either way. This is Slang issue #12392.
 
-This removes those decorations, at the end of linkIR (source/slang/slang-ir-link.cpp), from every
+This removes those decorations, at the end of linkIR (source/slang/ir-passes/slang-ir-link.cpp), from every
 function the compile did not select, which makes the callee the ordinary function it is called as. A
 compile that selects no entry point is unchanged. A regression test is added as
 tools/slang-unit-test/unit-test-called-entry-point.cpp, which compiles the caller beside its callee
@@ -19,11 +19,11 @@ is an ordinary function and is refused as one.
 
 Measured on v2026.21, win-x64 and linux-x64: for SPIR-V and for HLSL, from the API, the process ends;
 `slangc -entry outer -target spirv` the same.
-diff --git a/source/slang/slang-ir-link.cpp b/source/slang/slang-ir-link.cpp
-index 66dba5a10..22ff26abf 100644
---- a/source/slang/slang-ir-link.cpp
-+++ b/source/slang/slang-ir-link.cpp
-@@ -2204,6 +2204,59 @@ void cloneUsedWitnessTableEntries(IRSpecContext* context)
+diff --git a/source/slang/ir-passes/slang-ir-link.cpp b/source/slang/ir-passes/slang-ir-link.cpp
+index 5df553733..b4f8774dd 100644
+--- a/source/slang/ir-passes/slang-ir-link.cpp
++++ b/source/slang/ir-passes/slang-ir-link.cpp
+@@ -2223,6 +2223,59 @@ void cloneUsedWitnessTableEntries(IRSpecContext* context)
      }
  }
  
@@ -83,7 +83,7 @@ index 66dba5a10..22ff26abf 100644
  LinkedIR linkIR(CodeGenContext* codeGenContext)
  {
      SLANG_PROFILE;
-@@ -2508,6 +2561,8 @@ LinkedIR linkIR(CodeGenContext* codeGenContext)
+@@ -2532,6 +2585,8 @@ LinkedIR linkIR(CodeGenContext* codeGenContext)
      // having to add the overhead of lazy initialization a la
      // function-`static` variables).
  
@@ -112,7 +112,7 @@ index 1c0c000ec..4d1fdfedc 100644
  static Texture2D<float4> cachedTexture = texture;
 diff --git a/tools/slang-unit-test/unit-test-called-entry-point.cpp b/tools/slang-unit-test/unit-test-called-entry-point.cpp
 new file mode 100644
-index 000000000..020d0af24
+index 000000000..1929a52e9
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-called-entry-point.cpp
 @@ -0,0 +1,164 @@
@@ -210,7 +210,7 @@ index 000000000..020d0af24
 +    return SLANG_SUCCEEDED(request->getEntryPointCodeBlob(entryPoint, targetIndex, code.writeRef()));
 +}
 +
-+SLANG_UNIT_TEST(calledEntryPoint)
++SLANG_UNIT_TEST(calledEntryPoint, NoRenderApi)
 +{
 +    const char* systemValue = R"(
 +        RWStructuredBuffer<int> output;

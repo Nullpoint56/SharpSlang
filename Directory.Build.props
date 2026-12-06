@@ -59,7 +59,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <SlangVersion>v2026.21</SlangVersion>
+    <SlangVersion>v2026.23.1</SlangVersion>
 
     <!--
       Package versions (AGENTS.md#decisions): every package's major is the Slang version as a
@@ -81,9 +81,9 @@
       dotnet/buildTransitive/SharpSlang.targets), and global-session creation refuses a loaded
       Descs of another version (AGENTS.md#pin-and-payload).
     -->
-    <SharpSlangVersion>2026210.0.0-beta.3</SharpSlangVersion>
-    <SharpSlangDescsVersion>2026210.0.0-beta.1</SharpSlangDescsVersion>
-    <SharpSlangPipelineVersion>2026210.0.0-beta.1</SharpSlangPipelineVersion>
+    <SharpSlangVersion>2026231.0.0-beta.1</SharpSlangVersion>
+    <SharpSlangDescsVersion>2026231.0.0-beta.1</SharpSlangDescsVersion>
+    <SharpSlangPipelineVersion>2026231.0.0-beta.1</SharpSlangPipelineVersion>
 
     <!--
       The pinned SharpNRI release, from nuget.org: SharpNRI (the binding and NRI's native library)

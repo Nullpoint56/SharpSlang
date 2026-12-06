@@ -1,6 +1,6 @@
 Declare the tessellation stages' per-vertex inputs implicitly sized on the GLSL target.
 
-legalizePatchParam (source/slang/slang-ir-glsl-legalize.cpp) turns an InputPatch or OutputPatch
+legalizePatchParam (source/slang/ir-passes/slang-ir-glsl-legalize.cpp) turns an InputPatch or OutputPatch
 parameter into global varying arrays sized by the patch, and the GLSL emitter declares them with
 that size: `layout(location = 0) in vec3 patch_tePosition_0[3];` for `const OutputPatch<TeControl,
 3> patch` in a domain shader, and the same for a hull shader's `InputPatch<TeControl, 3>`. GLSL 4.50
@@ -17,11 +17,11 @@ as tools/slang-unit-test/unit-test-glsl-domain-input-unsized.cpp.
 
 Measured on v2026.21: glslangValidator -V --target-env vulkan1.2 refused the hull and the domain
 shader's GLSL (-S tesc, -S tese).
-diff --git a/source/slang/slang-emit-c-like.cpp b/source/slang/slang-emit-c-like.cpp
-index c272c67..31941a8 100644
---- a/source/slang/slang-emit-c-like.cpp
-+++ b/source/slang/slang-emit-c-like.cpp
-@@ -5213,7 +5213,7 @@ void CLikeSourceEmitter::emitGlobalParam(IRGlobalParam* varDecl)
+diff --git a/source/slang/emission/slang-emit-c-like.cpp b/source/slang/emission/slang-emit-c-like.cpp
+index defb29fad..149eda881 100644
+--- a/source/slang/emission/slang-emit-c-like.cpp
++++ b/source/slang/emission/slang-emit-c-like.cpp
+@@ -5234,7 +5234,7 @@ void CLikeSourceEmitter::emitGlobalParam(IRGlobalParam* varDecl)
  
      emitRateQualifiersAndAddressSpace(varDecl);
      emitVarKeyword(varType, varDecl);
@@ -30,10 +30,10 @@ index c272c67..31941a8 100644
  
      emitSemantics(varDecl);
  
-diff --git a/source/slang/slang-emit-c-like.h b/source/slang/slang-emit-c-like.h
-index a413518..f5a4dfa 100644
---- a/source/slang/slang-emit-c-like.h
-+++ b/source/slang/slang-emit-c-like.h
+diff --git a/source/slang/emission/slang-emit-c-like.h b/source/slang/emission/slang-emit-c-like.h
+index e748faa67..cdefca1fd 100644
+--- a/source/slang/emission/slang-emit-c-like.h
++++ b/source/slang/emission/slang-emit-c-like.h
 @@ -732,6 +732,14 @@ protected:
      virtual void emitInterface(IRInterfaceType* interfaceType);
      virtual void emitRTTIObject(IRRTTIObject* rttiObject);
@@ -49,11 +49,11 @@ index a413518..f5a4dfa 100644
      virtual bool tryEmitGlobalParamImpl(IRGlobalParam* varDecl, IRType* varType)
      {
          SLANG_UNUSED(varDecl);
-diff --git a/source/slang/slang-emit-glsl.cpp b/source/slang/slang-emit-glsl.cpp
-index 4b33c21..ff5a606 100644
---- a/source/slang/slang-emit-glsl.cpp
-+++ b/source/slang/slang-emit-glsl.cpp
-@@ -1832,6 +1832,34 @@ void GLSLSourceEmitter::_emitGLSLPerVertexVaryingFragmentInput(IRGlobalParam* pa
+diff --git a/source/slang/emission/slang-emit-glsl.cpp b/source/slang/emission/slang-emit-glsl.cpp
+index 3039443c5..a6748c795 100644
+--- a/source/slang/emission/slang-emit-glsl.cpp
++++ b/source/slang/emission/slang-emit-glsl.cpp
+@@ -1837,6 +1837,34 @@ void GLSLSourceEmitter::_emitGLSLPerVertexVaryingFragmentInput(IRGlobalParam* pa
      m_writer->emit(";\n\n");
  }
  
@@ -88,10 +88,10 @@ index 4b33c21..ff5a606 100644
  bool GLSLSourceEmitter::tryEmitGlobalParamImpl(IRGlobalParam* varDecl, IRType* varType)
  {
      // There are a number of types that are (or can be)
-diff --git a/source/slang/slang-emit-glsl.h b/source/slang/slang-emit-glsl.h
-index afae19a..c5e4324 100644
---- a/source/slang/slang-emit-glsl.h
-+++ b/source/slang/slang-emit-glsl.h
+diff --git a/source/slang/emission/slang-emit-glsl.h b/source/slang/emission/slang-emit-glsl.h
+index afae19a4a..c5e4324ab 100644
+--- a/source/slang/emission/slang-emit-glsl.h
++++ b/source/slang/emission/slang-emit-glsl.h
 @@ -74,6 +74,8 @@ protected:
      virtual void handleRequiredCapabilitiesImpl(IRInst* inst) SLANG_OVERRIDE;
  
@@ -103,7 +103,7 @@ index afae19a..c5e4324 100644
  
 diff --git a/tools/slang-unit-test/unit-test-glsl-domain-input-unsized.cpp b/tools/slang-unit-test/unit-test-glsl-domain-input-unsized.cpp
 new file mode 100644
-index 000000000..373cb99f5
+index 000000000..15179cfe4
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-glsl-domain-input-unsized.cpp
 @@ -0,0 +1,70 @@
@@ -118,7 +118,7 @@ index 000000000..373cb99f5
 +// GLSL requires a tessellation evaluation shader's per-vertex inputs to be implicitly sized, so the
 +// GLSL target must not declare a domain shader's patch input with the patch's size.
 +
-+SLANG_UNIT_TEST(glslDomainInputUnsized)
++SLANG_UNIT_TEST(glslDomainInputUnsized, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct TeControl { float3 tePosition : POSITION; };

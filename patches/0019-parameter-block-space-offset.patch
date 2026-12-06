@@ -13,10 +13,10 @@ added as tools/slang-unit-test/unit-test-parameter-block-space-offset.cpp.
 
 Measured on v2026.21 (win-x64): 0 and 0 for blocks in spaces 1 and 2.
 diff --git a/source/slang/slang-reflection-api.cpp b/source/slang/slang-reflection-api.cpp
-index 35e27ab..0057478 100644
+index 338231a44..2825ac0d9 100644
 --- a/source/slang/slang-reflection-api.cpp
 +++ b/source/slang/slang-reflection-api.cpp
-@@ -2224,13 +2224,20 @@ struct ExtendedTypeLayoutContext
+@@ -2243,13 +2243,20 @@ struct ExtendedTypeLayoutContext
              subObjectRange.bindingRangeIndex = bindingRangeIndex;
              subObjectRange.offsetVarLayout = createOffsetVarLayout(typeLayout, path);
              subObjectRange.spaceOffset = 0;
@@ -44,7 +44,7 @@ index 35e27ab..0057478 100644
              // that will need to be exposed upward, into the parent.
 diff --git a/tools/slang-unit-test/unit-test-parameter-block-space-offset.cpp b/tools/slang-unit-test/unit-test-parameter-block-space-offset.cpp
 new file mode 100644
-index 000000000..5dc164aae
+index 000000000..6eaf4f5ec
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-parameter-block-space-offset.cpp
 @@ -0,0 +1,58 @@
@@ -58,7 +58,7 @@ index 000000000..5dc164aae
 +
 +// A top-level parameter block's sub-object range reports the space the block occupies.
 +
-+SLANG_UNIT_TEST(parameterBlockSpaceOffset)
++SLANG_UNIT_TEST(parameterBlockSpaceOffset, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct Material { float4 tint; Texture2D albedo; };
