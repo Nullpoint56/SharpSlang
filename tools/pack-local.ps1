@@ -80,7 +80,7 @@ if (-not $payload -or $payload.source -ne 'build' -or $payload.slang -ne (Get-Pr
     throw "runtimes/$rid is not Slang $(Get-Prop 'SlangVersion') built with patches/ as they are: pwsh tools/build-native.ps1 -Rid $rid"
 }
 
-Invoke-Step 'the reader and Descs are the published ones' { pwsh (Join-Path $root 'tools/ci/descs-version.ps1') }
+Invoke-Step 'a published Descs or reader pin names this source' { pwsh (Join-Path $root 'tools/ci/descs-version.ps1') }
 if (-not $NoTest) {
     Invoke-Step 'build' { dotnet build (Join-Path $root 'SharpSlang.slnx') -c Release -warnaserror --no-incremental --nologo -v quiet }
     $exe = Join-Path $root "tests/SharpSlang.Tests/bin/Release/net11.0/SharpSlang.Tests$(if ($IsWindows) { '.exe' })"
