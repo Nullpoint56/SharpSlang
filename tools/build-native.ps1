@@ -395,7 +395,7 @@ if ($WithSlangTests) {
     # Each patch's regression test: the SLANG_UNIT_TEST names in the files it adds under
     # tools/slang-unit-test/, run by slang-test from slang/ as Slang's CI runs them.
     $names = @($patches | ForEach-Object {
-        Select-String -Path $_.FullName -Pattern '^\+SLANG_UNIT_TEST\((\w+)\)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+        Select-String -Path $_.FullName -Pattern '^\+SLANG_UNIT_TEST\((\w+)(?:\s*,[^)]*)?\)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
     })
     $bin = Join-Path $build $Configuration "bin"
     $slangTest = Join-Path $bin "slang-test$(if ($targetWindows) { '.exe' })"
