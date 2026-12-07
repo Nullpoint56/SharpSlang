@@ -7,9 +7,10 @@
     For `next` (AGENTS.md#branches): every package of the release version, because each depends on the
     others exactly: SharpSlang, SharpSlang.Dxc, SharpSlang.Pipeline.Bake, .CodeGen and .NRI. SharpSlang
     carries this machine's native library only. The reader (SharpSlang.Pipeline) and SharpSlang.Descs
-    come from nuget.org, so the script refuses a tree whose sources of either are not the published
-    ones (tools/ci/descs-version.ps1). It builds, runs the tests against the pinned SharpNRI and the
-    staged payload, and packs. Never pushed anywhere.
+    come from nuget.org where their pinned versions are published, and the script refuses a tree whose
+    sources of either are not the published ones (tools/ci/descs-version.ps1). A pin nuget.org does not
+    have, as after a Slang bump, is packed here too, at the same version as the rest. It builds, runs
+    the tests against the pinned SharpNRI and the staged payload, and packs. Never pushed anywhere.
 
     The payload has to be this tree's: built from slang/ with exactly patches/
     (tools/build-native.ps1), which is checked before anything is packed.
@@ -45,10 +46,20 @@ function Invoke-Step([string]$What, [scriptblock]$Step) {
 $dirty = @(git -C $root status --porcelain --untracked-files=no --ignore-submodules=dirty)
 if ($dirty) { throw "uncommitted changes:`n$($dirty -join "`n")" }
 
-# The packages of the release version, as tools/ci/packages.psd1 lists them, and what each must depend on
-$packages = @((Import-PackageSpec).Packages | Where-Object Version -eq 'Version')
 [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props') -Raw
 function Get-Prop([string]$Name) { $props.SelectSingleNode("//$Name").InnerText.Trim() }
+function Test-Published([string]$Id, [string]$Version) {
+    try { $index = Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/$($Id.ToLowerInvariant())/index.json" }
+    catch { if ($_.Exception.Response.StatusCode -eq 404) { return $false }; throw }
+    return @($index.versions) -contains $Version.ToLowerInvariant()
+}
+
+# The packages of the release version, as tools/ci/packages.psd1 lists them, and what each must depend
+# on; Descs and the reader too where nuget.org does not have their pins
+$local = @{ Version = $true }
+$local.DescsVersion = -not (Test-Published 'SharpSlang.Descs' (Get-Prop 'SharpSlangDescsVersion'))
+$local.PipelineVersion = -not (Test-Published 'SharpSlang.Pipeline' (Get-Prop 'SharpSlangPipelineVersion'))
+$packages = @((Import-PackageSpec).Packages | Where-Object { $local[$_.Version] })
 $prefix = "$((Get-Prop 'SharpSlangVersion').Split('.')[0]).0.0-next."
 $cache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages' }
 New-Item -ItemType Directory -Force $Feed | Out-Null
@@ -85,13 +96,18 @@ try {
     New-Item -ItemType Directory -Force $runtimes | Out-Null
     Copy-Item (Join-Path $root "runtimes/$rid") $runtimes -Recurse
     $out = Join-Path $work 'out'
+    $pins = @{
+        Version = $version
+        DescsVersion = if ($local.DescsVersion) { $version } else { Get-Prop 'SharpSlangDescsVersion' }
+        PipelineVersion = if ($local.PipelineVersion) { $version } else { Get-Prop 'SharpSlangPipelineVersion' }
+        Dxc = Get-Prop 'DxcPackageVersion'; SharpNriDescs = Get-Prop 'SharpNriDescsPackageVersion'
+    }
     foreach ($p in $packages) {
         Invoke-Step "pack $($p.Id)" {
-            dotnet pack (Join-Path $root $p.Project) -c Release "-p:SharpSlangVersion=$version" "-p:_SharpSlangRuntimes=$runtimes$([IO.Path]::DirectorySeparatorChar)" -o $out --nologo -v quiet
+            dotnet pack (Join-Path $root $p.Project) -c Release "-p:SharpSlangVersion=$version" "-p:SharpSlangDescsVersion=$($pins.DescsVersion)" "-p:SharpSlangPipelineVersion=$($pins.PipelineVersion)" "-p:_SharpSlangRuntimes=$runtimes$([IO.Path]::DirectorySeparatorChar)" -o $out --nologo -v quiet
         }
     }
 
-    $pins = @{ Version = $version; DescsVersion = Get-Prop 'SharpSlangDescsVersion'; PipelineVersion = Get-Prop 'SharpSlangPipelineVersion'; Dxc = Get-Prop 'DxcPackageVersion'; SharpNriDescs = Get-Prop 'SharpNriDescsPackageVersion' }
     foreach ($p in $packages) {
         $packed = Read-Nupkg (Join-Path $out "$($p.Id).$version.nupkg")
         $have = @(Get-NuspecDependencies $packed.Nuspec | ForEach-Object { "$($_.Id) $($_.Version)" } | Sort-Object)
