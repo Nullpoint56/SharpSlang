@@ -6,7 +6,7 @@ GLSL requires a tessellation control shader to declare its output control point 
 on the hull shader and `[domain(...)]` on the domain shader, which Slang keeps as
 OutputControlPointsDecoration and DomainDecoration. The SPIR-V emitter turns them into the
 OutputVertices and Triangles execution modes; the GLSL emitter
-(GLSLSourceEmitter::emitEntryPointAttributesImpl, source/slang/slang-emit-glsl.cpp) has no case for
+(GLSLSourceEmitter::emitEntryPointAttributesImpl, source/slang/emission/slang-emit-glsl.cpp) has no case for
 either stage and declares neither. glslang refuses both stages: "At least one shader must specify
 an output layout(vertices=...)" and "At least one shader must specify an input layout primitive".
 
@@ -17,11 +17,11 @@ tools/slang-unit-test/unit-test-glsl-tessellation-layouts.cpp.
 
 Measured on v2026.21 (win-x64): glslangValidator -V --target-env vulkan1.2 refused the GLSL of a hull
 and a domain shader for the two missing layouts, once their other errors were patched.
-diff --git a/source/slang/slang-emit-glsl.cpp b/source/slang/slang-emit-glsl.cpp
-index 4b33c21..6d5834c 100644
---- a/source/slang/slang-emit-glsl.cpp
-+++ b/source/slang/slang-emit-glsl.cpp
-@@ -1677,6 +1677,32 @@ void GLSLSourceEmitter::emitEntryPointAttributesImpl(
+diff --git a/source/slang/emission/slang-emit-glsl.cpp b/source/slang/emission/slang-emit-glsl.cpp
+index a6748c795..6cae2bccd 100644
+--- a/source/slang/emission/slang-emit-glsl.cpp
++++ b/source/slang/emission/slang-emit-glsl.cpp
+@@ -1682,6 +1682,32 @@ void GLSLSourceEmitter::emitEntryPointAttributesImpl(
                  }
              }
              break;
@@ -56,7 +56,7 @@ index 4b33c21..6d5834c 100644
              {
 diff --git a/tools/slang-unit-test/unit-test-glsl-tessellation-layouts.cpp b/tools/slang-unit-test/unit-test-glsl-tessellation-layouts.cpp
 new file mode 100644
-index 0000000..a8fece7
+index 000000000..a0e9f9425
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-glsl-tessellation-layouts.cpp
 @@ -0,0 +1,97 @@
@@ -92,7 +92,7 @@ index 0000000..a8fece7
 +    return String(UnownedStringSlice((const char*)code->getBufferPointer(), code->getBufferSize()));
 +}
 +
-+SLANG_UNIT_TEST(glslTessellationLayouts)
++SLANG_UNIT_TEST(glslTessellationLayouts, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct TeControl { float3 tePosition : POSITION; };

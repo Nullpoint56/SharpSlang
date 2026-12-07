@@ -79,13 +79,14 @@ public unsafe partial struct ISlangFileSystemExt
 
     /// <summary>Calculate a path combining the 'fromPath' with 'path'</summary>
     /// <remarks>
+    /// <para>The result is in simplified form: <c>.</c> and <c>x/..</c> segments are collapsed and <c>/</c> is used as the separator, matching what getPath() returns for PathKind::Simplified. An empty combination yields ".". Implementations of this interface must return the simplified spelling.</para>
     /// <para>The client must ensure the blob be released when no longer used, otherwise memory will leak.</para>
     /// </remarks>
     /// <param name="fromPathType">How to interpret the from path - as a file or a directory.</param>
     /// <param name="fromPath">The from path.</param>
     /// <param name="path">Path to be determined relative to the fromPath</param>
     /// <param name="pathOut">Holds the string which is the relative path. The string is held in the blob zero terminated.</param>
-    /// <returns>A <c>SlangResult</c> to indicate success or failure in loading the file.</returns>
+    /// <returns><c>SLANG_OK</c> on success, or <c>SLANG_E_INVALID_ARG</c> if <c>fromPathType</c> is not a valid <c>SlangPathType</c>.</returns>
     [VtblIndex(6)]
     [return: NativeTypeName("SlangResult")]
     public int calcCombinedPath(SlangPathType fromPathType, [NativeTypeName("const char *")] sbyte* fromPath, [NativeTypeName("const char *")] sbyte* path, ISlangBlob** pathOut)

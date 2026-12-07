@@ -1,6 +1,6 @@
 Diagnose an argument count mismatch in Linkage::specializeType instead of asserting it.
 
-Linkage::specializeType (source/slang/slang-check-shader.cpp) asserts that the number of
+Linkage::specializeType (source/slang/semantic-checking/slang-check-shader.cpp) asserts that the number of
 specialization arguments matches the specialization parameters it collected, and then checks the
 same condition:
 
@@ -25,11 +25,11 @@ tools/slang-unit-test/unit-test-specialize-type.cpp, for both specializeType ent
 Measured on v2026.21 through spReflection_specializeType with a struct that is not generic and one
 type argument: before, null and no diagnostics (win-x64, MSVC); after, null and
 "wrong number of specialization arguments" (win-x64, MSVC; linux-x64, GCC 13.3).
-diff --git a/source/slang/slang-check-shader.cpp b/source/slang/slang-check-shader.cpp
-index b5504b981..3dd669658 100644
---- a/source/slang/slang-check-shader.cpp
-+++ b/source/slang/slang-check-shader.cpp
-@@ -4084,9 +4084,18 @@ Type* Linkage::specializeType(
+diff --git a/source/slang/semantic-checking/slang-check-shader.cpp b/source/slang/semantic-checking/slang-check-shader.cpp
+index 4cb705622..4d4c29503 100644
+--- a/source/slang/semantic-checking/slang-check-shader.cpp
++++ b/source/slang/semantic-checking/slang-check-shader.cpp
+@@ -4240,9 +4240,18 @@ Type* Linkage::specializeType(
          return nullptr;
      }
  
@@ -50,12 +50,12 @@ index b5504b981..3dd669658 100644
      ExpandedSpecializationArgs specializationArgs;
      for (Int aa = 0; aa < argCount; ++aa)
 diff --git a/tools/slang-unit-test/unit-test-specialize-type.cpp b/tools/slang-unit-test/unit-test-specialize-type.cpp
-index 61142ed23..71662f054 100644
+index e75fbc56a..81ee65e18 100644
 --- a/tools/slang-unit-test/unit-test-specialize-type.cpp
 +++ b/tools/slang-unit-test/unit-test-specialize-type.cpp
-@@ -75,3 +75,68 @@ SLANG_UNIT_TEST(specializeTypeInfiniteRecursion)
-         diagnosticBlob->getBufferSize());
-     SLANG_CHECK(diagnostics.indexOf(toSlice("maximum type nesting level exceeded")) != -1);
+@@ -144,3 +144,68 @@ SLANG_UNIT_TEST(specializeTypeSuccessPath, NoRenderApi)
+     SLANG_CHECK(diagnosticBlob == nullptr);
+     SLANG_CHECK(specializedType->getKind() == slang::TypeReflection::Kind::Specialized);
  }
 +
 +// This test exercises `specializeType` on a type that has no specialization parameters.
@@ -64,7 +64,7 @@ index 61142ed23..71662f054 100644
 +// parameters of the type is an error in the input. The API should report it as a diagnostic
 +// and return `nullptr` in every build configuration, including release builds, where
 +// assertions are not evaluated.
-+SLANG_UNIT_TEST(specializeTypeArgumentCountMismatch)
++SLANG_UNIT_TEST(specializeTypeArgumentCountMismatch, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct Block
@@ -122,4 +122,3 @@ index 61142ed23..71662f054 100644
 +        diagnosticBlob->getBufferSize());
 +    SLANG_CHECK(diagnostics.indexOf(toSlice("wrong number of specialization arguments")) != -1);
 +}
-\ No newline at end of file

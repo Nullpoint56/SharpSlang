@@ -1,6 +1,6 @@
 Lay out a three- or four-component 64-bit vector varying in two locations for GLSL and SPIR-V.
 
-DefaultVaryingLayoutRulesImpl::GetVectorLayout (source/slang/slang-type-layout.cpp) gives every
+DefaultVaryingLayoutRulesImpl::GetVectorLayout (source/slang/layout-and-binding/slang-type-layout.cpp) gives every
 vector one varying slot, with a TODO noting that vectors of double may need other handling. The
 Vulkan specification ("Location Assignment") and GLSL 4.60 (4.4.1) give a three- or
 four-component vector of a 64-bit type two consecutive locations. For a vertex input
@@ -16,10 +16,10 @@ added as tools/slang-unit-test/unit-test-wide-vertex-input-locations.cpp. This i
 
 Measured on v2026.21: locations 0, 1, 2 for the inputs above, in the module and in reflection, on
 all four platforms.
-diff --git a/source/slang/slang-type-layout.cpp b/source/slang/slang-type-layout.cpp
-index 3b6cfd40f..1af403475 100644
---- a/source/slang/slang-type-layout.cpp
-+++ b/source/slang/slang-type-layout.cpp
+diff --git a/source/slang/layout-and-binding/slang-type-layout.cpp b/source/slang/layout-and-binding/slang-type-layout.cpp
+index 6f30e9f04..2fec6a315 100644
+--- a/source/slang/layout-and-binding/slang-type-layout.cpp
++++ b/source/slang/layout-and-binding/slang-type-layout.cpp
 @@ -1051,6 +1051,28 @@ struct GLSLVaryingLayoutRulesImpl : DefaultVaryingLayoutRulesImpl
          : DefaultVaryingLayoutRulesImpl(kind)
      {
@@ -51,7 +51,7 @@ index 3b6cfd40f..1af403475 100644
  struct HLSLVaryingLayoutRulesImpl : DefaultVaryingLayoutRulesImpl
 diff --git a/tools/slang-unit-test/unit-test-wide-vertex-input-locations.cpp b/tools/slang-unit-test/unit-test-wide-vertex-input-locations.cpp
 new file mode 100644
-index 000000000..3c28d0beb
+index 000000000..a0834bf59
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-wide-vertex-input-locations.cpp
 @@ -0,0 +1,77 @@
@@ -66,7 +66,7 @@ index 000000000..3c28d0beb
 +// A three- or four-component vector of a 64-bit type consumes two locations on Vulkan, so the
 +// vertex input that follows a double4 must be laid out two locations after it.
 +
-+SLANG_UNIT_TEST(wideVertexInputLocations)
++SLANG_UNIT_TEST(wideVertexInputLocations, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct VIn

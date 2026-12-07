@@ -72,7 +72,7 @@ namespace SharpSlang
     }
     public static class Slang
     {
-        public const string SlangVersion = "2026.21";
+        public const string SlangVersion = "2026.23.1";
         public static string BindingSlangVersion { get; }
         public static string BindingVersion { get; }
         public static string DescsSlangVersion { get; }

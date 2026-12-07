@@ -222,7 +222,9 @@ namespace SharpSlang.Native
         DisableNotes = 161,
         DiagnosticFormat = 162,
         EnableExtendedHLSLBackwardsCompatibility = 163,
-        CountOf = 164,
+        HLSLMethodsMutatingByDefault = 164,
+        ValidateWithDownstreamCompiler = 165,
+        CountOf = 166,
     }
     public struct CompilerOptionValue
     {
@@ -1591,7 +1593,7 @@ namespace SharpSlang
 {
     public static class SlangHeaders
     {
-        public const string Version = "2026.21";
+        public const string Version = "2026.23.1";
     }
 }
 namespace SharpSlang.Spirv

@@ -47,9 +47,9 @@ public sealed class NativePayloadTests
     private static string Glslang => OperatingSystem.IsWindows() ? "slang-glslang.dll"
         : OperatingSystem.IsMacOS() ? $"libslang-glslang-{Version}.dylib" : $"libslang-glslang-{Version}.so";
 
-    // The same names on every RID, measured on the official v2026.21 archives and on what
+    // The same names on every RID, measured on the official v2026.23.1 archives and on what
     // build-native.ps1 builds. Most of the size is the slang.numerics modules (27 MB) and slang.neural
-    // (5.5 MB), which arrived after v2026.14.1.
+    // (5.5 MB), which arrived after v2026.14.1; slang.raytracing.portable arrived in v2026.22.
     private static readonly string[] StandardModuleFiles =
     [
         "experimental/workgraph.slang",
@@ -80,6 +80,15 @@ public sealed class NativePayloadTests
         "slang/numerics/__builtin_differentiable.slang-module",
         "slang/numerics/differentiable.slang-module",
         "slang/permuto-encoder.slang",
+        "slang/raytracing/contexts.slang",
+        "slang/raytracing/descriptor.slang",
+        "slang/raytracing/portable.slang",
+        "slang/raytracing/portable.slang-module",
+        "slang/raytracing/program-schema.slang",
+        "slang/raytracing/ray-types.slang",
+        "slang/raytracing/stage-contracts.slang",
+        "slang/raytracing/stage-inputs.slang",
+        "slang/raytracing/trace.slang",
         "slang/shared-memory-pool.slang",
         "slang/vectorized-reader.slang",
     ];
@@ -216,7 +225,7 @@ public sealed class NativePayloadTests
     // so none is an import, and nothing is delay-loaded.
     private static readonly Dictionary<string, string[]> PeImports = new()
     {
-        ["slang-compiler.dll"] = ["ADVAPI32.dll", "KERNEL32.dll", "ole32.dll", "SHELL32.dll"],
+        ["slang-compiler.dll"] = ["ADVAPI32.dll", "KERNEL32.dll", "ole32.dll"],
         ["slang-glslang.dll"] = ["ADVAPI32.dll", "KERNEL32.dll"],
     };
 

@@ -44,12 +44,12 @@ loads them. The runtime half has no native dependency, so a shipped build carrie
 
 ```xml
 <!-- asset pipeline: the cooker brings SharpSlang, the compiler and the reader with it -->
-<PackageReference Include="SharpSlang.Pipeline.Bake" Version="2026210.0.0-beta.3" />
-<PackageReference Include="SharpSlang.Pipeline.NRI" Version="2026210.0.0-beta.3" />
+<PackageReference Include="SharpSlang.Pipeline.Bake" Version="2026231.0.0-beta.1" />
+<PackageReference Include="SharpSlang.Pipeline.NRI" Version="2026231.0.0-beta.1" />
 
 <!-- game -->
-<PackageReference Include="SharpSlang.Pipeline" Version="2026210.0.0-beta.1" />
-<PackageReference Include="SharpSlang.Pipeline.NRI" Version="2026210.0.0-beta.3" />
+<PackageReference Include="SharpSlang.Pipeline" Version="2026231.0.0-beta.1" />
+<PackageReference Include="SharpSlang.Pipeline.NRI" Version="2026231.0.0-beta.1" />
 ```
 
 `ShaderPackage` — the container, its reader, and the staleness checks — is in the runtime half.
@@ -68,8 +68,8 @@ loads them. The runtime half has no native dependency, so a shipped build carrie
 on the other; reference Descs on its own to name Slang's types (a `SlangStage`, a
 `SlangParameterCategory`) in a library that neither compiles nor reads packages.
 
-**Versions.** Every package's major is the Slang version as `YYYYRRP`: Slang 2026.21 is
-`2026210`, 2026.18.3 would be `2026183`. A new Slang version is a new major, because Slang's ABI is
+**Versions.** Every package's major is the Slang version as `YYYYRRP`: Slang 2026.23.1 is
+`2026231`, 2026.21 was `2026210`. A new Slang version is a new major, because Slang's ABI is
 not stable between releases. Within one Slang version the second number moves on a breaking
 change of the binding and the third on a fix; `-beta` while the API may still change. The packages
 depend on each other at exact versions. `SharpSlang.Descs` and `SharpSlang.Pipeline` move only
@@ -204,7 +204,7 @@ A composite may be linked more than once, each `LinkWithOptions` call with optio
 **One path per module.** Loading a second module from source under a path the session already
 loaded one from fails with E38208, naming the path. Give each module from source its own path.
 
-**Slang's standard modules.** `import slang.neural`, `slang.numerics`, `slang.functional` and
+**Slang's standard modules.** `import slang.neural`, `slang.numerics`, `slang.functional`, `slang.raytracing.portable` and
 `experimental.workgraph` resolve to the `slang-standard-module-<version>/` folder beside the
 compiler, which the package puts there in every kind of output. Slang declares each of them
 experimental and refuses the import (`E00104`, "is an experimental module") unless the session asks
@@ -865,7 +865,7 @@ The realistic way to hit it is undramatic: `runtimes/` is gitignored, so bumping
 without re-running `fetch-native.ps1` leaves the previous release staged and everything builds.
 
 ```csharp
-SlangGlobalSession.PinnedBuildTag    // what these bindings expect, e.g. "2026.21"
+SlangGlobalSession.PinnedBuildTag    // what these bindings expect, e.g. "2026.23.1"
 SlangGlobalSession.BuildTag          // what the loaded library reports
 
 // Deliberately running something else:
@@ -884,7 +884,7 @@ at run time.
 ```csharp
 Slang.SlangVersion          // const: the Slang release the SharpSlang you compiled against was built for
 SlangHeaders.Version        // const: the Slang release of the SharpSlang.Descs you compiled against
-Slang.BindingVersion        // the loaded SharpSlang package version, e.g. "2026210.0.0-beta.3"
+Slang.BindingVersion        // the loaded SharpSlang package version, e.g. "2026231.0.0-beta.1"
 Slang.BindingSlangVersion   // the Slang release the loaded SharpSlang was built for
 Slang.DescsVersion          // the loaded SharpSlang.Descs package version
 Slang.DescsSlangVersion     // the Slang release the loaded SharpSlang.Descs was generated from
@@ -1077,6 +1077,7 @@ The section column says where the guide covers it.
 | A cook fails a different shader each time with `SLANG_FAIL`, and each passes alone; or ships different bytes with no symptom at all | One global session shared across threads. It sometimes fails as `SLANG_FAIL` on one module instead of crashing, which a per-shader error log blames on the file, and has been measured returning success with different SPIR-V. Give each thread its own global session, or lock. | [Threads](#threads) |
 | `vkCreateShaderModule` reports a structure member overlapping the one before it | The shader was compiled by Slang's own release with `-fvk-use-dx-layout`, and a member sits in the padding of a `row_major` matrix's last row. Put the matrix last, or before a member that starts a register. | [Generating C#](#generating-c) |
 | Uniform offsets differ between the Vulkan and the D3D12 build of one shader | Offsets are per target: std140 over-aligns a struct member and rounds its size up where D3D packing does neither (byte 32 on Vulkan, 24 on D3D, same source). Reflect against the target you run on; a baked layout belongs to its target. | [Targeting D3D12](#targeting-d3d12) |
+| An inline `RayQuery` cannot be told to use opacity micromaps (`RayQuery<flags, RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS>`: too many arguments) | `RayQuery` takes ray flags only. SharpSlang's compiler carries Slang's proposed form: `RayQuery<RAY_FLAG_NONE, RayQueryFeatures<RayQueryOpacityMicroMaps>>`, which declares `OpacityMicromapIdKHR` on the SPIR-V entry point and needs shader model 6.9 (`sm_6_9`) for HLSL and DXIL. Slang's own release refuses it; there, ask for micromaps through a ray-tracing pipeline's flag. | [Compiling](#compiling) |
 | `FindEntryPoint(name)` finds nothing and `EntryPointCount` is 0 | The function has no `[shader("...")]` attribute, so Slang does not know its stage. Use the overload taking a `SlangStage`. | [Compiling](#compiling) |
 | SPIR-V larger than expected, with error E00100 on a session's first compile and nothing after | `slang-glslang` (where `spirv-opt` lives) is missing beside the compiler, so the module is not optimised. `RequireSpirvOptimizer` (on by default) refuses at session creation instead. | [Diagnostics](#diagnostics) |
 | `vkCreateShaderModule` fails with nothing useful on an older device | The SPIR-V version defaults to 1.5 when unset; Vulkan 1.1 accepts at most 1.3. Pin `SpirvVersion`. | [Compiling](#compiling) |

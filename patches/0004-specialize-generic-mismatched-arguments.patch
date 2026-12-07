@@ -10,7 +10,7 @@ arguments and takes the declaration out of the result unconditionally:
 When the arguments do not match the generic's parameters (an integer where a type parameter
 belongs, or two type arguments for one parameter), checkGenericAppWithCheckedArgs diagnoses it
 ("expected a type", "too many arguments") and returns an error expression: the GenericAppExpr
-itself, from CreateErrorExpr in CompleteOverloadCandidate (source/slang/slang-check-overload.cpp,
+itself, from CreateErrorExpr in CompleteOverloadCandidate (source/slang/semantic-checking/slang-check-overload.cpp,
 the error label). as<DeclRefExpr> of that is null, and the member access dereferences it. The
 behaviour is undefined, and the release shows it: an access violation on Windows x64 and on Linux
 x86-64 and aarch64, and on macOS arm64 a non-null generic returned beside the diagnostic.
@@ -24,7 +24,7 @@ Measured on v2026.21 with struct MgWrapper<T : IMgMaterial>: before, both mismat
 (win-x64, 0xC0000005); after, null with "expected a type" and with "too many arguments"
 respectively (win-x64, linux-x64).
 diff --git a/source/slang/slang-session.cpp b/source/slang/slang-session.cpp
-index 15e3a1f51..a7931f933 100644
+index fc927caa5..2860b6281 100644
 --- a/source/slang/slang-session.cpp
 +++ b/source/slang/slang-session.cpp
 @@ -805,10 +805,16 @@ DeclRef<Decl> Linkage::specializeGeneric(
@@ -49,7 +49,7 @@ index 15e3a1f51..a7931f933 100644
  SLANG_NO_THROW slang::TypeLayoutReflection* SLANG_MCALL Linkage::getTypeLayout(
 diff --git a/tools/slang-unit-test/unit-test-specialize-generic-mismatch.cpp b/tools/slang-unit-test/unit-test-specialize-generic-mismatch.cpp
 new file mode 100644
-index 000000000..bf120418a
+index 000000000..5459b9d36
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-specialize-generic-mismatch.cpp
 @@ -0,0 +1,106 @@
@@ -85,7 +85,7 @@ index 000000000..bf120418a
 +    SLANG_CHECK(diagnostics.indexOf(UnownedStringSlice(expectedDiagnostic)) != -1);
 +}
 +
-+SLANG_UNIT_TEST(specializeGenericMismatchedArguments)
++SLANG_UNIT_TEST(specializeGenericMismatchedArguments, NoRenderApi)
 +{
 +    const char* source = R"(
 +        interface IMaterial

@@ -1,6 +1,6 @@
 Give a constant buffer a binding when its block's size is not known until specialization.
 
-The layout of ConstantBuffer<T> and ParameterBlock<T> (source/slang/slang-type-layout.cpp) allocates
+The layout of ConstantBuffer<T> and ParameterBlock<T> (source/slang/layout-and-binding/slang-type-layout.cpp) allocates
 the buffer's own binding only when the element type "uses ordinary data", which _usesResourceKind
 decides as `resInfo->count.compare(0) == std::partial_ordering::greater`. For a block that holds
 only an array sized by a specialization constant, the uniform size is LayoutSize::invalid() until
@@ -14,10 +14,10 @@ regression test is added as
 tools/slang-unit-test/unit-test-specialization-sized-constant-buffer-binding.cpp.
 
 Measured on v2026.21, all four platforms: no parameter category reported for the buffer.
-diff --git a/source/slang/slang-type-layout.cpp b/source/slang/slang-type-layout.cpp
-index 1af403475..455a80267 100644
---- a/source/slang/slang-type-layout.cpp
-+++ b/source/slang/slang-type-layout.cpp
+diff --git a/source/slang/layout-and-binding/slang-type-layout.cpp b/source/slang/layout-and-binding/slang-type-layout.cpp
+index 2fec6a315..754f9a551 100644
+--- a/source/slang/layout-and-binding/slang-type-layout.cpp
++++ b/source/slang/layout-and-binding/slang-type-layout.cpp
 @@ -3890,7 +3890,15 @@ IRVarLayout* applyOffsetToVarLayout(
  static bool _usesResourceKind(RefPtr<TypeLayout> typeLayout, LayoutResourceKind kind)
  {
@@ -37,7 +37,7 @@ index 1af403475..455a80267 100644
  static bool _usesOrdinaryData(RefPtr<TypeLayout> typeLayout)
 diff --git a/tools/slang-unit-test/unit-test-specialization-sized-constant-buffer-binding.cpp b/tools/slang-unit-test/unit-test-specialization-sized-constant-buffer-binding.cpp
 new file mode 100644
-index 000000000..31a01efdf
+index 000000000..ff75ba26c
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-specialization-sized-constant-buffer-binding.cpp
 @@ -0,0 +1,59 @@
@@ -52,7 +52,7 @@ index 000000000..31a01efdf
 +// A constant buffer whose block holds only an array sized by a specialization constant has a size
 +// that is not known until specialization, and it must still be given a binding.
 +
-+SLANG_UNIT_TEST(specializationSizedConstantBufferBinding)
++SLANG_UNIT_TEST(specializationSizedConstantBufferBinding, NoRenderApi)
 +{
 +    const char* source = R"(
 +        [vk::constant_id(0)] const int kCount = 4;

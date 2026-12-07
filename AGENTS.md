@@ -238,8 +238,8 @@ Everything a consumer could use is bound (Decisions); what is left, measured by 
   one (the `DllImport` resolves the first; Slang `dlopen`s the second by its versioned name), the
   standard modules, the licences and third-party notices. Not staged: `slang-llvm`, `gfx`,
   `slang-glsl-module` (only with `-WithGlslModule`), the executables. `-StandardModules
-  WithoutNeuralNumerics` stages workgraph and functional only (most of the size is the numerics
-  modules); the default, `All`, is the release's set.
+  WithoutNeuralNumerics` stages workgraph, functional and raytracing only (most of the size is the
+  numerics modules); the default, `All`, is the release's set.
 - **Versions**: `SharpSlangVersion` is the release (`SharpSlang`, `.Dxc`, `.Pipeline.Bake`,
   `.Pipeline.CodeGen`, `.Pipeline.NRI`); `SharpSlangDescsVersion` and `SharpSlangPipelineVersion` move only when their
   sources change (`tools/ci/descs-version.ps1`). Dependencies between this repository's packages
@@ -437,7 +437,7 @@ fails on a skip. Both are commit-relative: run them on the committed tree.
 
 - `ShaderCorpus`: a 33-shader corpus compiled, reflected, projected and validated by the corpus theories.
 - Slang's own `tests/reflection` (31 shaders with Slang's expected reflection) and `tests/compute`
-  (the suite dispatches 56 shaders from it), fetched at the pin into `obj/slang-tests/`. The listing
+  (the suite dispatches 108 shaders from it), fetched at the pin into `obj/slang-tests/`. The listing
   uses the GitHub API, so the tests read `GITHUB_TOKEN` when set and fail loudly rather than run a subset.
 - A warm `obj/` hides a missing fetch: delete `obj/slang-headers` and `obj/slang-tests` before
   calling a header-reading check verified.
@@ -559,7 +559,7 @@ The owner's, unless said otherwise.
 - **No Vulkan projection**: the pipeline projects onto NRI only, at bake time
   (`SharpSlang.Pipeline.NRI` runs in the cooker); the raw-Vulkan validation oracle runs on SharpNRI's
   validated Vulkan device.
-- **Versions**: the major is the Slang version as a fixed-width YYYYRRP (v2026.21 is `2026210.B.F`),
+- **Versions**: the major is the Slang version as a fixed-width YYYYRRP (v2026.23.1 is `2026231.B.F`),
   so every Slang release is a new major, which it is; within one Slang version a breaking change
   moves B and a fix moves F. Assembly and file versions are `YYYY.RRP.B.F` (16 bits a part).
 - **Each compile target is held to its strongest outside oracle**: a device where one runs here
@@ -665,8 +665,8 @@ defect, it stays while Slang's release payload is supported.
 - **Versions, twice**: `Slang.SlangVersion` and `SlangHeaders.Version` are compiled in;
   `Slang.BindingVersion`, `BindingSlangVersion`, `DescsVersion`, `DescsSlangVersion` read the loaded
   assemblies.
-- **A major of 2026210 does not fit an assembly version** (16 bits a part; CS7034), so
-  `Directory.Build.targets` splits it: package `2026210.B.F` is assembly `2026.210.B.F`; the guard
+- **A major of 2026231 does not fit an assembly version** (16 bits a part; CS7034), so
+  `Directory.Build.targets` splits it: package `2026231.B.F` is assembly `2026.231.B.F`; the guard
   reads the informational version. `SHARPSLANG004` fails a packable project whose version does not
   encode `SlangVersion`.
 - **A missing `slang-compiler` is explained** (`Interop/NativeLibraryHint.cs`): the first calls into
@@ -837,6 +837,12 @@ defect, it stays while Slang's release payload is supported.
   a `SlangStage` reaches it.
 - **An entry point that calls another entry point ends the process** (U38). Caller's rule with Slang's
   release: share a plain function.
+- **An inline ray query cannot opt into opacity micromaps** (U39): `RayQuery` takes ray flags only, so
+  no SPIR-V entry point declares `OpacityMicromapIdKHR` and HLSL's `RayQuery<flags,
+  RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS>` is refused. The patch is Slang's proposed spelling,
+  `RayQuery<flags, RayQueryFeatures<RayQueryOpacityMicroMaps>>`: the entry point declares the mode, true,
+  and HLSL and DXIL need shader model 6.9. Caller's rule with Slang's release: micromaps through a
+  ray-tracing pipeline's flag, not an inline query.
 - **Link-time options**: `linkWithOptions` accepts every option and ignores many (U16). Handled:
   `LinkTimeOptions` types the ones that take effect (`Optimization`, `FloatingPointMode`); the rest
   go through `RawEntries`, and a raw entry and its typed form emit the same bytes.

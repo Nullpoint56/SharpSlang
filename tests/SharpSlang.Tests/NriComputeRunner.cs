@@ -120,7 +120,7 @@ internal sealed class NriComputeRunner(NriDevice device) : IDisposable
         return Own(texture.CreateView(storage ? TextureView.STORAGE_TEXTURE : TextureView.TEXTURE, format));
     }
 
-    /// <summary>One texel of 1.0 in every channel, for the float formats the corpus declares.</summary>
+    /// <summary>One texel of 1.0 in every channel, for the float and 8-bit unorm formats the corpus declares.</summary>
     private static byte[] One(Format format)
     {
         var name = format.ToString();
@@ -130,7 +130,9 @@ internal sealed class NriComputeRunner(NriDevice device) : IDisposable
             ? BitConverter.GetBytes(BitConverter.HalfToUInt16Bits((Half)1.0f))
             : name.Contains("32_SFLOAT", StringComparison.Ordinal)
                 ? BitConverter.GetBytes(1.0f)
-                : throw new ArgumentOutOfRangeException(nameof(format), format, "this harness fills float formats only");
+                : name.EndsWith("8_UNORM", StringComparison.Ordinal)
+                    ? [0xFF]
+                    : throw new ArgumentOutOfRangeException(nameof(format), format, "this harness fills float and 8-bit unorm formats only");
 
         return [.. Enumerable.Repeat(channel, channels).SelectMany(b => b)];
     }

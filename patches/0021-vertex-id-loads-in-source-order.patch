@@ -1,6 +1,6 @@
 Load VertexIndex before BaseVertex, and InstanceIndex before BaseInstance, in source order.
 
-The SPIR-V legalization of SV_VertexID and SV_InstanceID (source/slang/slang-ir-glsl-legalize.cpp)
+The SPIR-V legalization of SV_VertexID and SV_InstanceID (source/slang/ir-passes/slang-ir-glsl-legalize.cpp)
 replaces each load with VertexIndex - BaseVertex (InstanceIndex - BaseInstance), writing the two
 loads as the arguments of one call: `builder.emitSub(type, builder.emitLoad(vertexIndex),
 builder.emitLoad(baseVertex))`. C++ leaves the order in which those arguments are evaluated
@@ -17,11 +17,11 @@ tools/slang-unit-test/unit-test-vertex-id-builtin-order.cpp.
 Measured on v2026.21, Slang's own release on GitHub-hosted runners: win-x64 and linux-x64 emit
 identical SPIR-V and linux-arm64 and osx-arm64 differ from them on exactly the three shaders, of
 33, that read SV_VertexID.
-diff --git a/source/slang/slang-ir-glsl-legalize.cpp b/source/slang/slang-ir-glsl-legalize.cpp
-index f34e007..8ac99cb 100644
---- a/source/slang/slang-ir-glsl-legalize.cpp
-+++ b/source/slang/slang-ir-glsl-legalize.cpp
-@@ -4883,10 +4883,15 @@ void legalizeTargetBuiltinVar(GLSLLegalizationContext& context)
+diff --git a/source/slang/ir-passes/slang-ir-glsl-legalize.cpp b/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
+index ab78e1cc2..34fd31625 100644
+--- a/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
++++ b/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
+@@ -4890,10 +4890,15 @@ void legalizeTargetBuiltinVar(GLSLLegalizationContext& context)
                      {
                          IRBuilder builder(use->getUser());
                          builder.setInsertBefore(use->getUser());
@@ -39,7 +39,7 @@ index f34e007..8ac99cb 100644
                          user->replaceUsesWith(sub);
                      }
                  });
-@@ -4916,10 +4921,15 @@ void legalizeTargetBuiltinVar(GLSLLegalizationContext& context)
+@@ -4923,10 +4928,15 @@ void legalizeTargetBuiltinVar(GLSLLegalizationContext& context)
                      {
                          IRBuilder builder(use->getUser());
                          builder.setInsertBefore(use->getUser());
@@ -59,7 +59,7 @@ index f34e007..8ac99cb 100644
                  });
 diff --git a/tools/slang-unit-test/unit-test-vertex-id-builtin-order.cpp b/tools/slang-unit-test/unit-test-vertex-id-builtin-order.cpp
 new file mode 100644
-index 0000000..39be764
+index 000000000..7d312614b
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-vertex-id-builtin-order.cpp
 @@ -0,0 +1,94 @@
@@ -93,7 +93,7 @@ index 0000000..39be764
 +    return 0;
 +}
 +
-+SLANG_UNIT_TEST(vertexIdBuiltinOrder)
++SLANG_UNIT_TEST(vertexIdBuiltinOrder, NoRenderApi)
 +{
 +    const char* source = R"(
 +        [shader("vertex")]

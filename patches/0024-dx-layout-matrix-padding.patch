@@ -2,7 +2,7 @@ Lower a row-major matrix of a D3D-packed constant buffer to row vectors for SPIR
 
 D3D leaves the last row of a constant buffer's matrix unpadded, and `-fvk-use-dx-layout` gives the
 member after a `row_major float3x3` byte 44, as D3D does. KhronosTargetBufferElementTypeLoweringPolicy
-(source/slang/slang-ir-lower-buffer-element-type.cpp) keeps a matrix of a uniform buffer as an
+(source/slang/ir-passes/slang-ir-lower-buffer-element-type.cpp) keeps a matrix of a uniform buffer as an
 OpTypeMatrix, and a SPIR-V matrix with MatrixStride 16 ends at byte 48, so the two members overlap:
 spirv-val reports "Structure member 1 at offset 44 overlaps previous member ending at offset 47",
 the validation layer VUID-VkShaderModuleCreateInfo-pCode-08737, and Slang reports success.
@@ -16,11 +16,11 @@ tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp.
 
 Measured on v2026.21 with SPIRV-Tools v2026.4: row-major 3x3, 4x3 and 2x2 matrices followed by a
 float are refused, on every platform.
-diff --git a/source/slang/slang-ir-lower-buffer-element-type.cpp b/source/slang/slang-ir-lower-buffer-element-type.cpp
-index b41560e08..aeafc04d0 100644
---- a/source/slang/slang-ir-lower-buffer-element-type.cpp
-+++ b/source/slang/slang-ir-lower-buffer-element-type.cpp
-@@ -3006,6 +3006,7 @@ struct KhronosTargetBufferElementTypeLoweringPolicy : DefaultBufferElementTypeLo
+diff --git a/source/slang/ir-passes/slang-ir-lower-buffer-element-type.cpp b/source/slang/ir-passes/slang-ir-lower-buffer-element-type.cpp
+index ea7b64d50..7ebcdf076 100644
+--- a/source/slang/ir-passes/slang-ir-lower-buffer-element-type.cpp
++++ b/source/slang/ir-passes/slang-ir-lower-buffer-element-type.cpp
+@@ -3010,6 +3010,7 @@ struct KhronosTargetBufferElementTypeLoweringPolicy : DefaultBufferElementTypeLo
              switch (config.addressSpace)
              {
              case AddressSpace::Uniform:
@@ -28,7 +28,7 @@ index b41560e08..aeafc04d0 100644
              case AddressSpace::StorageBuffer:
                  return false;
              default:
-@@ -3016,6 +3017,30 @@ struct KhronosTargetBufferElementTypeLoweringPolicy : DefaultBufferElementTypeLo
+@@ -3020,6 +3021,30 @@ struct KhronosTargetBufferElementTypeLoweringPolicy : DefaultBufferElementTypeLo
          return DefaultBufferElementTypeLoweringPolicy::shouldLowerMatrixType(matrixType, config);
      }
  
@@ -61,7 +61,7 @@ index b41560e08..aeafc04d0 100644
      {
 diff --git a/tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp b/tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp
 new file mode 100644
-index 000000000..81496b2ab
+index 000000000..4ea38eb56
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-dx-layout-matrix-padding.cpp
 @@ -0,0 +1,108 @@
@@ -80,7 +80,7 @@ index 000000000..81496b2ab
 +// Direct3D does. A SPIR-V matrix takes a whole `MatrixStride` for its last column, so the matrix
 +// must not be emitted as one: the member would overlap it.
 +
-+SLANG_UNIT_TEST(dxLayoutMatrixPadding)
++SLANG_UNIT_TEST(dxLayoutMatrixPadding, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct S
