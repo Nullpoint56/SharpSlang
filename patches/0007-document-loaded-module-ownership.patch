@@ -9,10 +9,10 @@ often; glibc then aborts (free(): corrupted unsorted chunks), while the Windows 
 
 This adds one sentence to each of the four declarations. It changes no code.
 diff --git a/include/slang.h b/include/slang.h
-index 320686f30..cc7ce06c1 100644
+index 06d1c0876..52a74cc38 100644
 --- a/include/slang.h
 +++ b/include/slang.h
-@@ -4638,6 +4638,9 @@ struct ISession : public ISlangUnknown
+@@ -4682,6 +4682,9 @@ struct ISession : public ISlangUnknown
      virtual SLANG_NO_THROW IGlobalSession* SLANG_MCALL getGlobalSession() = 0;
  
      /** Load a module as it would be by code using `import`.
@@ -22,7 +22,7 @@ index 320686f30..cc7ce06c1 100644
       */
      virtual SLANG_NO_THROW IModule* SLANG_MCALL
      loadModule(const char* moduleName, IBlob** outDiagnostics = nullptr) = 0;
-@@ -4648,6 +4651,9 @@ struct ISession : public ISlangUnknown
+@@ -4692,6 +4695,9 @@ struct ISession : public ISlangUnknown
          loaded from that file's contents. If `source` is null and `path` cannot
          be read, the call returns null and (when `outDiagnostics` is provided)
          writes a `CannotOpenFile` diagnostic.
@@ -32,7 +32,7 @@ index 320686f30..cc7ce06c1 100644
       */
      virtual SLANG_NO_THROW IModule* SLANG_MCALL loadModuleFromSource(
          const char* moduleName,
-@@ -4777,6 +4783,9 @@ struct ISession : public ISlangUnknown
+@@ -4821,6 +4827,9 @@ struct ISession : public ISlangUnknown
          ISlangBlob** outDiagnostics) = 0;
  
      /** Load a module from a Slang module blob.
@@ -42,7 +42,7 @@ index 320686f30..cc7ce06c1 100644
       */
      virtual SLANG_NO_THROW IModule* SLANG_MCALL loadModuleFromIRBlob(
          const char* moduleName,
-@@ -4800,6 +4809,9 @@ struct ISession : public ISlangUnknown
+@@ -4844,6 +4853,9 @@ struct ISession : public ISlangUnknown
      isBinaryModuleUpToDate(const char* modulePath, slang::IBlob* binaryModuleBlob) = 0;
  
      /** Load a module from a string.

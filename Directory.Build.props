@@ -59,7 +59,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <SlangVersion>v2026.21</SlangVersion>
+    <SlangVersion>v2026.23.1</SlangVersion>
 
     <!--
       Package versions (AGENTS.md#decisions): every package's major is the Slang version as a
@@ -81,9 +81,9 @@
       dotnet/buildTransitive/SharpSlang.targets), and global-session creation refuses a loaded
       Descs of another version (AGENTS.md#pin-and-payload).
     -->
-    <SharpSlangVersion>2026210.0.0-beta.3</SharpSlangVersion>
-    <SharpSlangDescsVersion>2026210.0.0-beta.1</SharpSlangDescsVersion>
-    <SharpSlangPipelineVersion>2026210.0.0-beta.1</SharpSlangPipelineVersion>
+    <SharpSlangVersion>2026231.0.0-beta.1</SharpSlangVersion>
+    <SharpSlangDescsVersion>2026231.0.0-beta.1</SharpSlangDescsVersion>
+    <SharpSlangPipelineVersion>2026231.0.0-beta.1</SharpSlangPipelineVersion>
 
     <!--
       The pinned SharpNRI release, from nuget.org: SharpNRI (the binding and NRI's native library)
@@ -147,7 +147,7 @@
 
     <!--
       The newest glibc and libstdc++ symbol versions the Linux payload may need: the oldest Linux
-      it loads on. Slang's own v2026.21 release, built on Ubuntu 22.04, needs exactly these on
+      it loads on. Slang's own v2026.23.1 release, built on Ubuntu 22.04, needs exactly these on
       linux-x64 and linux-arm64 (read from each library's version-needs section). A build on Ubuntu
       24.04 needs GLIBC_2.38 and GLIBCXX_3.4.32 (__isoc23_strtol, std::ios_base_library_init) and
       would not load on 22.04 or Debian 12, so Linux payloads are built on ubuntu-22.04. Read by

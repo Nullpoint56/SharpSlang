@@ -1,6 +1,6 @@
 Do not declare a WGSL const from a value computed from an override.
 
-The WGSL emitter declares a value with const when isStaticConst (source/slang/slang-emit-wgsl.cpp)
+The WGSL emitter declares a value with const when isStaticConst (source/slang/emission/slang-emit-wgsl.cpp)
 says it is one: any module-scope instruction, and casts, swizzles and vector constructions of such
 values. A specialization constant is a module-scope instruction, and it is emitted as an override
 (emitVarKeywordImpl). A value computed from it therefore becomes, for example,
@@ -13,11 +13,11 @@ added as tools/slang-unit-test/unit-test-wgsl-override-not-const.cpp.
 
 Measured on v2026.21 (win-x64): the corpus entry specialization-constants/scFragment's WGSL refused
 by naga 30.0.1.
-diff --git a/source/slang/slang-emit-wgsl.cpp b/source/slang/slang-emit-wgsl.cpp
-index b05cd2907..fe85432f2 100644
---- a/source/slang/slang-emit-wgsl.cpp
-+++ b/source/slang/slang-emit-wgsl.cpp
-@@ -843,6 +843,14 @@ static bool isStaticConst(IRInst* inst)
+diff --git a/source/slang/emission/slang-emit-wgsl.cpp b/source/slang/emission/slang-emit-wgsl.cpp
+index a853eb15f..d8e7c7821 100644
+--- a/source/slang/emission/slang-emit-wgsl.cpp
++++ b/source/slang/emission/slang-emit-wgsl.cpp
+@@ -847,6 +847,14 @@ static bool isStaticConst(IRInst* inst)
  {
      if (inst->getParent()->getOp() == kIROp_ModuleInst)
      {
@@ -34,7 +34,7 @@ index b05cd2907..fe85432f2 100644
      switch (inst->getOp())
 diff --git a/tools/slang-unit-test/unit-test-wgsl-override-not-const.cpp b/tools/slang-unit-test/unit-test-wgsl-override-not-const.cpp
 new file mode 100644
-index 000000000..934a9d1ce
+index 000000000..cde0127dc
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-wgsl-override-not-const.cpp
 @@ -0,0 +1,77 @@
@@ -51,7 +51,7 @@ index 000000000..934a9d1ce
 +// so a value computed from it must not be declared `const`. The conversion of `scCascades` is
 +// emitted as a local of its own only when the result also takes other values, as it does here.
 +
-+SLANG_UNIT_TEST(wgslOverrideNotConst)
++SLANG_UNIT_TEST(wgslOverrideNotConst, NoRenderApi)
 +{
 +    const char* source = R"(
 +        [vk::constant_id(0)] const int scCascades = 3;

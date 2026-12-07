@@ -20,10 +20,10 @@ regression test is added as tools/slang-unit-test/unit-test-module-path-already-
 Measured on v2026.21: before, null with the assert text and no code (win-x64); after, null with
 E38208 naming 'shared.slang'.
 diff --git a/source/slang/slang-diagnostics.lua b/source/slang/slang-diagnostics.lua
-index b94f1344f..1d7fa801b 100644
+index feef913c9..e0fbad6a2 100644
 --- a/source/slang/slang-diagnostics.lua
 +++ b/source/slang/slang-diagnostics.lua
-@@ -4959,6 +4959,13 @@ err(
+@@ -5138,6 +5138,13 @@ err(
      span { loc = "location", message = "a module named '~moduleName:Name' is already loaded from different source contents in this session. Use a different module name or drop references to the previous module before reloading." }
  )
  
@@ -38,7 +38,7 @@ index b94f1344f..1d7fa801b 100644
  fatal(
      "compilation-ceased",
 diff --git a/source/slang/slang-session.cpp b/source/slang/slang-session.cpp
-index a7931f933..9141ac443 100644
+index 2860b6281..b7b9d4518 100644
 --- a/source/slang/slang-session.cpp
 +++ b/source/slang/slang-session.cpp
 @@ -447,6 +447,19 @@ slang::IModule* Linkage::loadModuleFromBlob(
@@ -63,7 +63,7 @@ index a7931f933..9141ac443 100644
          if (module)
 diff --git a/tools/slang-unit-test/unit-test-module-path-already-loaded.cpp b/tools/slang-unit-test/unit-test-module-path-already-loaded.cpp
 new file mode 100644
-index 000000000..f038a63c9
+index 000000000..06e9a4f7f
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-module-path-already-loaded.cpp
 @@ -0,0 +1,50 @@
@@ -78,7 +78,7 @@ index 000000000..f038a63c9
 +// This test loads two differently named modules from source at the same path into one session.
 +// The second load should fail with a diagnostic naming the path, rather than an internal assert.
 +
-+SLANG_UNIT_TEST(modulePathAlreadyLoaded)
++SLANG_UNIT_TEST(modulePathAlreadyLoaded, NoRenderApi)
 +{
 +    const char* source = "float4 f() { return float4(1, 2, 3, 4); }";
 +

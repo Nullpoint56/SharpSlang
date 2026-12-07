@@ -53,6 +53,9 @@ public sealed class SlangComputeCorpusTests(ITestOutputHelper output)
                 MatrixLayout = test.Arguments.Contains("-matrix-layout-column-major", StringComparison.Ordinal)
                     ? SlangMatrixLayoutMode.SLANG_MATRIX_LAYOUT_COLUMN_MAJOR
                     : SlangMatrixLayoutMode.SLANG_MATRIX_LAYOUT_ROW_MAJOR,
+                PreprocessorMacros = test.DefinesVulkanMacro
+                    ? new Dictionary<string, string>(StringComparer.Ordinal) { ["SLANG_TEST_VK"] = "1" }
+                    : new Dictionary<string, string>(StringComparer.Ordinal),
             });
 
             using var module = session.LoadModuleFromSource(
@@ -444,7 +447,7 @@ public sealed class SlangComputeCorpusTests(ITestOutputHelper output)
     {
         var cases = LazyCases.Value;
         output.WriteLine($"tests/compute at {SlangTestCorpus.Version}: {cases.Count} case(s) with a "
-            + "-vk directive, inputs this harness can build, and a recorded result");
+            + "line that runs on Vulkan, inputs this harness can build, and a recorded result");
 
         foreach (var c in cases)
             output.WriteLine($"  {c.Source,-46} {c.Inputs.Count} buffer(s), {c.Images.Count} image(s), "

@@ -13,11 +13,11 @@ report, multiplies the ranges of an array's element by the array's length:
 
 For Texture2D t[kCount] with kCount a specialization constant, the length is a DeclRefIntVal that
 is not a link-time value, so getIntVal is reached and raises SLANG_UNEXPECTED
-(source/slang/slang-syntax.cpp:898-905). The Slang::InternalError leaves the extern "C" query: a
+(source/slang/ast/slang-syntax.cpp:898-905). The Slang::InternalError leaves the extern "C" query: a
 structured exception on Windows, std::terminate (SIGABRT) on Linux and macOS, from the first
 binding-range query on the scope. slangc -reflection-json stops the same way on such a shader,
 while slangc -target spirv compiles it. The array's own layout already treats any length that is
-not a ConstantIntVal as unknown (GetElementCount in source/slang/slang-type-layout.cpp:3085-3128).
+not a ConstantIntVal as unknown (GetElementCount in source/slang/layout-and-binding/slang-type-layout.cpp:3085-3128).
 
 This takes the length of a ConstantIntVal and LayoutSize::invalid() for any other, as the link-time
 case already did, so the binding range is reported with a binding count of SLANG_UNKNOWN_SIZE. A
@@ -30,10 +30,10 @@ getBindingRangeCount on the global scope throws (win-x64: a structured exception
 SIGABRT); after, two binding ranges, the texture array's binding count SLANG_UNKNOWN_SIZE and the
 sampler's 1 (win-x64, linux-x64).
 diff --git a/source/slang/slang-reflection-api.cpp b/source/slang/slang-reflection-api.cpp
-index 3f7940272..9f83ff5fd 100644
+index 0b0a98964..338231a44 100644
 --- a/source/slang/slang-reflection-api.cpp
 +++ b/source/slang/slang-reflection-api.cpp
-@@ -2147,10 +2147,17 @@ struct ExtendedTypeLayoutContext
+@@ -2152,10 +2152,17 @@ struct ExtendedTypeLayoutContext
              {
                  if (arrayType->isUnsized())
                      elementCount = LayoutSize::infinite();
@@ -56,7 +56,7 @@ index 3f7940272..9f83ff5fd 100644
              return;
 diff --git a/tools/slang-unit-test/unit-test-specialization-sized-resource-array-reflection.cpp b/tools/slang-unit-test/unit-test-specialization-sized-resource-array-reflection.cpp
 new file mode 100644
-index 000000000..c70fb186b
+index 000000000..cc7a96ab7
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-specialization-sized-resource-array-reflection.cpp
 @@ -0,0 +1,61 @@
@@ -71,7 +71,7 @@ index 000000000..c70fb186b
 +// The length of a resource array sized by a specialization constant is not known until the
 +// program is specialized. This test checks that the binding ranges of such an array are reported,
 +// with a binding count of `SLANG_UNKNOWN_SIZE`, instead of failing to evaluate the length.
-+SLANG_UNIT_TEST(specializationSizedResourceArrayBindingRanges)
++SLANG_UNIT_TEST(specializationSizedResourceArrayBindingRanges, NoRenderApi)
 +{
 +    const char* source = R"(
 +        [vk::constant_id(0)] const int kCount = 4;

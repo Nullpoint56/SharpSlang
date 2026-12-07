@@ -37,7 +37,7 @@
   All (default): every standard module Slang builds, the same set fetch-native.ps1 stages from the
   official release. WithoutNeuralNumerics: drops the slang.neural and slang.numerics modules (31 MB
   of the 37 MB directory at v2026.21; `import slang.neural` / `import slang.numerics` then fails),
-  keeping experimental/workgraph and slang/functional. Staging only: the build is the same. The
+  keeping experimental/workgraph, slang/functional and slang/raytracing. Staging only: the build is the same. The
   payload contract in NativePayloadTests is All's; a different set must be reconciled there.
 
 .PARAMETER WithGlslModule
@@ -395,7 +395,7 @@ if ($WithSlangTests) {
     # Each patch's regression test: the SLANG_UNIT_TEST names in the files it adds under
     # tools/slang-unit-test/, run by slang-test from slang/ as Slang's CI runs them.
     $names = @($patches | ForEach-Object {
-        Select-String -Path $_.FullName -Pattern '^\+SLANG_UNIT_TEST\((\w+)\)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+        Select-String -Path $_.FullName -Pattern '^\+SLANG_UNIT_TEST\((\w+)(?:\s*,[^)]*)?\)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
     })
     $bin = Join-Path $build $Configuration "bin"
     $slangTest = Join-Path $bin "slang-test$(if ($targetWindows) { '.exe' })"
@@ -443,10 +443,10 @@ foreach ($kv in $libs.GetEnumerator()) {
 # Load-time dependencies of each staged library, exactly. Slang loads its companions (slang-glslang,
 # dxcompiler, slang-llvm) itself at run time by name, so none may be a load-time import, and with the
 # C runtime static none of the VC++ / UCRT DLLs may be either. The same lists, measured on the
-# official v2026.21 release, are in NativePayloadTests.
+# official v2026.23.1 release, are in NativePayloadTests.
 if ($targetWindows) {
     $expectedImports = @{
-        "slang-compiler.dll"    = @("ADVAPI32.dll", "KERNEL32.dll", "ole32.dll", "SHELL32.dll")
+        "slang-compiler.dll"    = @("ADVAPI32.dll", "KERNEL32.dll", "ole32.dll")
         "slang-glslang.dll"     = @("ADVAPI32.dll", "KERNEL32.dll")
         "slang-glsl-module.dll" = @("KERNEL32.dll")
     }

@@ -80,6 +80,7 @@
                 'standard-modules/{rid}/slang-standard-module-{SlangNumeric}/slang/numerics.slang-module'
                 'standard-modules/{rid}/slang-standard-module-{SlangNumeric}/slang/functional.slang-module'
                 'standard-modules/{rid}/slang-standard-module-{SlangNumeric}/experimental/workgraph.slang-module'
+                'standard-modules/{rid}/slang-standard-module-{SlangNumeric}/slang/raytracing/portable.slang-module'
                 'licenses/{rid}/Slang/LICENSE.txt'
                 'licenses/{rid}/Slang/LICENSES/Apache-2.0.txt'
                 'licenses/{rid}/Slang/third-party-notices/glslang-LICENSE.txt'

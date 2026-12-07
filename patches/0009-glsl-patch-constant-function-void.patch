@@ -1,6 +1,6 @@
 Emit a hull shader's patch-constant function returning void on the GLSL target.
 
-invokePatchConstantFuncInHullShader (source/slang/slang-ir-glsl-legalize.cpp) legalizes the
+invokePatchConstantFuncInHullShader (source/slang/ir-passes/slang-ir-glsl-legalize.cpp) legalizes the
 patch-constant function's result as it does an entry point's: legalizeEntryPointReturnValueForGLSL
 writes the returned struct to gl_TessLevelOuter, gl_TessLevelInner and the patch outputs, and
 replaces each return with one that has no value. It then calls fixUpFuncType(constantFunc), which
@@ -14,11 +14,11 @@ test is added as tools/slang-unit-test/unit-test-glsl-patch-constant-function-vo
 
 Measured on v2026.21: glslangValidator -V --target-env vulkan1.2 -S tesc refused the hull shader's
 GLSL (the SPIR-V target's module passed spirv-val).
-diff --git a/source/slang/slang-ir-glsl-legalize.cpp b/source/slang/slang-ir-glsl-legalize.cpp
-index f34e007df..d4a5713aa 100644
---- a/source/slang/slang-ir-glsl-legalize.cpp
-+++ b/source/slang/slang-ir-glsl-legalize.cpp
-@@ -1469,7 +1469,11 @@ void invokePatchConstantFuncInHullShader(
+diff --git a/source/slang/ir-passes/slang-ir-glsl-legalize.cpp b/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
+index 8142d0885..ab78e1cc2 100644
+--- a/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
++++ b/source/slang/ir-passes/slang-ir-glsl-legalize.cpp
+@@ -1472,7 +1472,11 @@ void invokePatchConstantFuncInHullShader(
  
      addPatchDecorationToNonSystemValueLeaves(&builder, patchConstantFuncOutputVal);
  
@@ -33,7 +33,7 @@ index f34e007df..d4a5713aa 100644
  static bool targetBuiltinRequiresLegalization(IRTargetBuiltinVarName builtinVarName)
 diff --git a/tools/slang-unit-test/unit-test-glsl-patch-constant-function-void.cpp b/tools/slang-unit-test/unit-test-glsl-patch-constant-function-void.cpp
 new file mode 100644
-index 000000000..35d127dc8
+index 000000000..a236bd1d4
 --- /dev/null
 +++ b/tools/slang-unit-test/unit-test-glsl-patch-constant-function-void.cpp
 @@ -0,0 +1,71 @@
@@ -48,7 +48,7 @@ index 000000000..35d127dc8
 +// The GLSL target writes a hull shader's patch-constant result to the tessellation levels and
 +// returns without a value, so the patch-constant function must be emitted returning `void`.
 +
-+SLANG_UNIT_TEST(glslPatchConstantFunctionReturnsVoid)
++SLANG_UNIT_TEST(glslPatchConstantFunctionReturnsVoid, NoRenderApi)
 +{
 +    const char* source = R"(
 +        struct TeControl { float3 tePosition : POSITION; };
