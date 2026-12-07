@@ -61,7 +61,7 @@ Two long-lived branches:
 - **`next` carries the SharpNRI side only.** Slang moves on `master` and reaches `next` by merging
   `master` forward, so only `SharpSlang.Pipeline.NRI` differs. Slang's `master` is not tracked: a fix
   needed before its tag is a patch on the pinned one (Patches).
-- **State of `next`**: SharpNRI 192.0.0-next.3 (NRI main 9880826b); no source differs from `master`
+- **State of `next`**: SharpNRI 192.0.0-next.4 (NRI main 9880826b); no source differs from `master`
   for it but the stamp of a stored projection (NRI projection).
 - **The local feed** is the folder SharpNRI's `tools/pack-local.ps1` fills on the owner's machine
   (`$env:SHARPNRI_LOCAL_FEED`, or `nuget-local` in the user's profile), added by

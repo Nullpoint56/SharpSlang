@@ -506,14 +506,15 @@ public class NriProjectionTests
     /// intersected with the stages the device supports (GetSupportedShaderStageFlags), which drops
     /// only stages the device cannot run; the projection sets explicit stages and is unaffected.
     ///
-    /// On next, re-read for NRI main 9880826b (SharpNRI 192.0.0-next.3) against v192: PipelineLayoutVK,
+    /// On next, re-read for NRI main 9880826b (SharpNRI 192.0.0-next.3, and next.4, which patches only
+    /// D3D12 barriers, device creation and the Agility SDK path on the same commit) against v192: PipelineLayoutVK,
     /// PipelineLayoutD3D12, PipelineLayoutVal and the descriptor sets and pools are unchanged, and
     /// NRIDescs.h renumbers no enum. Main keeps NRI_VERSION at 192, so the package is pinned as well.
     /// </remarks>
     private const int MeasuredNriVersion = 192;
 
     /// <summary>The SharpNRI.Descs whose NRI commit the rules were last read in.</summary>
-    private const string MeasuredDescs = "192.0.0-next.3";
+    private const string MeasuredDescs = "192.0.0-next.4";
 
     [Fact]
     public void The_descs_package_was_generated_from_the_nri_revision_the_projection_was_measured_against()
