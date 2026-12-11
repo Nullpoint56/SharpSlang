@@ -11,6 +11,10 @@
 // data lives in the separate SharpSlang.Pipeline.NRI package so that a consumer that does not talk
 // to NRI never pays for it.
 
+using System.Buffers;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using SharpSlang.Native;
 
@@ -461,9 +465,65 @@ public sealed record OpaqueLayout : TypeLayout;
 /// declaration can disagree. <see cref="ArgumentTypes"/> is what Slang says the argument
 /// <em>is</em>, so a consumer that cares can read the declaration rather than the boxed result.
 /// The probe still fills <see cref="Arguments"/>, because the accessors are the only way to get a
-/// value and they are keyed by type rather than returning a variant.
+/// value and they are keyed by type rather than returning a variant. A baked layout reads each
+/// argument back as the type it was written (<see cref="UserAttributeArgumentsJsonConverter"/>).
 /// </remarks>
 public sealed record UserAttribute(
     string Name,
-    IReadOnlyList<object?> Arguments,
+    [property: JsonConverter(typeof(UserAttributeArgumentsJsonConverter))] IReadOnlyList<object?> Arguments,
     IReadOnlyList<string>? ArgumentTypes = null);
+
+/// <summary>
+/// An attribute's arguments in a baked layout: each a JSON string, number or null, read back as the
+/// <see cref="string"/>, <see cref="int"/> or <see cref="float"/> it was written from.
+/// </summary>
+/// <remarks>
+/// Read as <see cref="object"/>, a JSON value comes back as a <see cref="System.Text.Json.JsonElement"/>,
+/// which the source-generated serializer has no metadata for, so every layout with an attribute argument
+/// failed to read back. A float is written with a fraction or an exponent (3 is <c>3.0</c>), which is how
+/// a number reads back as a float rather than an int.
+/// </remarks>
+internal sealed class UserAttributeArgumentsJsonConverter : JsonConverter<IReadOnlyList<object?>>
+{
+    public override IReadOnlyList<object?> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("An attribute's arguments are an array.");
+        var arguments = new List<object?>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            arguments.Add(reader.TokenType switch
+            {
+                JsonTokenType.String => reader.GetString(),
+                JsonTokenType.Null => null,
+                JsonTokenType.Number when IsFloat(reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan) => reader.GetSingle(),
+                JsonTokenType.Number => reader.GetInt32(),
+                _ => throw new JsonException($"An attribute argument is an int, a float or a string, not {reader.TokenType}."),
+            });
+        }
+
+        return arguments;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<object?> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var argument in value)
+        {
+            switch (argument)
+            {
+                case null: writer.WriteNullValue(); break;
+                case string s: writer.WriteStringValue(s); break;
+                case int i: writer.WriteNumberValue(i); break;
+                case float f:
+                    var text = f.ToString("R", CultureInfo.InvariantCulture);
+                    writer.WriteRawValue(IsFloat(Encoding.ASCII.GetBytes(text)) ? text : text + ".0");
+                    break;
+                default: throw new JsonException($"An attribute argument is an int, a float or a string, not {argument.GetType()}.");
+            }
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static bool IsFloat(ReadOnlySpan<byte> number) => number.IndexOfAny((byte)'.', (byte)'e', (byte)'E') >= 0;
+}
