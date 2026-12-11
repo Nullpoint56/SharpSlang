@@ -423,6 +423,7 @@ namespace SharpSlang.Reflection
     {
         public UserAttribute(string Name, System.Collections.Generic.IReadOnlyList<object?> Arguments, System.Collections.Generic.IReadOnlyList<string>? ArgumentTypes = null) { }
         public System.Collections.Generic.IReadOnlyList<string>? ArgumentTypes { get; init; }
+        [System.Text.Json.Serialization.JsonConverter(typeof(SharpSlang.Reflection.UserAttributeArgumentsJsonConverter))]
         public System.Collections.Generic.IReadOnlyList<object?> Arguments { get; init; }
         public string Name { get; init; }
     }
