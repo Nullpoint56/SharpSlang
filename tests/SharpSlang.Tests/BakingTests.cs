@@ -63,6 +63,42 @@ public class BakingTests
     }
 
     [NativeFact]
+    public void Attribute_arguments_read_back_as_the_types_they_were_written()
+    {
+        // An int, a float (an integral one too, whose JSON number would otherwise read back as an
+        // int) and a string, on a function, a type and a variable. Bake reads its own layout back,
+        // which threw for any argument before arguments had a converter; the package is read again
+        // here, as a renderer would.
+        const string source = """
+            [__AttributeUsage(_AttributeTargets.Function)] struct TargetAttribute { int index; float weight; string kind; };
+            [__AttributeUsage(_AttributeTargets.Struct)] struct MaterialAttribute { int index; float weight; string kind; };
+            [__AttributeUsage(_AttributeTargets.Var)] struct SlotAttribute { int index; float weight; string kind; };
+
+            [Material(1, 0.5, "lit")] struct Light { float4 color; };
+            [Slot(-2, 1e20, "main")] ConstantBuffer<Light> light;
+
+            [shader("vertex")] [Target(0, 2.0, "view")] float4 vertexMain() : SV_Position { return light.color; }
+            [shader("fragment")] float4 fragmentMain() : SV_Target { return 1; }
+            """;
+        var original = BakeShader(source);
+        using var buffer = new MemoryStream();
+        original.WriteTo(buffer);
+        buffer.Position = 0;
+        var layout = ShaderPackage.ReadFrom(buffer).Layout;
+
+        var function = Assert.Single(layout.EntryPoints.Single(e => e.Name == "vertexMain").Function!.Attributes!);
+        Assert.Equal("Target", function.Name);
+        Assert.Equal(new object?[] { 0, 2.0f, "view" }, function.Arguments);
+        var variable = Assert.Single(layout.Parameters.Single(p => p.Name == "light").Attributes!);
+        Assert.Equal("Slot", variable.Name);
+        Assert.Equal(new object?[] { -2, 1e20f, "main" }, variable.Arguments);
+        var type = Assert.Single(((ContainerLayout)layout.Parameters.Single(p => p.Name == "light").Type).ElementType.Attributes!);
+        Assert.Equal("Material", type.Name);
+        Assert.Equal(new object?[] { 1, 0.5f, "lit" }, type.Arguments);
+        Assert.All(new[] { function, variable, type }, a => Assert.Equal(["int", "float", "String"], a.ArgumentTypes!));
+    }
+
+    [NativeFact]
     public void Package_round_trips_through_a_stream()
     {
         var original = BakeShader();
